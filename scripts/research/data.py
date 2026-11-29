@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import os
 import time
 import urllib.request
@@ -80,10 +81,10 @@ def membership(refresh=False) -> dict:
         d = pd.to_datetime(str(r[dcol]), errors="coerce")
         if pd.isna(d):
             continue
-        add = str(r[acol]).strip().replace(".", "-") if isinstance(r[acol], str) else None
-        rem = str(r[rcol]).strip().replace(".", "-") if isinstance(r[rcol], str) else None
+        add = re.sub(r"\[.*?\]", "", r[acol]).strip().replace(".", "-") or None if isinstance(r[acol], str) else None
+        rem = re.sub(r"\[.*?\]", "", r[rcol]).strip().replace(".", "-") or None if isinstance(r[rcol], str) else None
         changes.append((d.strftime("%Y-%m-%d"), add, rem, r.get(rname) if rname else None))
-    changes.sort(reverse=True)
+    changes.sort(key=lambda x: x[0], reverse=True)
     # walk backward: members today; a change on date d (added A, removed R) means before d: A not member, R member
     intervals: dict[str, list] = {s: [[None, None]] for s in current}   # [start, end) ; None = open
     names = {s: v["name"] for s, v in current.items()}
