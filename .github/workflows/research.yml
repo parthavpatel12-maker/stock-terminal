@@ -1,0 +1,99 @@
+name: Strategy research (reproducible)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["config/strategies/**", "scripts/research/**", "tests/**", ".github/workflows/research.yml"]
+  schedule:
+    - cron: "37 9 * * 6"   # weekly, Saturday
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: research
+  cancel-in-progress: false
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the append-only ledger branch
+        uses: actions/checkout@v4
+        with:
+          ref: ledger
+          path: ledger
+
+      - name: Restore research data cache
+        uses: actions/cache/restore@v4
+        with:
+          path: data/research/raw
+          key: research-raw-v1-${{ github.run_id }}
+          restore-keys: research-raw-v1-
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install yfinance pandas numpy scipy scikit-learn lxml pytest
+
+      - name: Unit tests (trade math, timing, statistics)
+        run: python -m pytest tests -q
+
+      - name: Run research (fetch/refresh raw data, then analyse)
+        id: run
+        working-directory: scripts
+        env:
+          PYTHONUNBUFFERED: "1"
+          EARN_BUDGET_S: "3000"
+        run: python -m research.run
+
+      - name: Save research data cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/research/raw
+          key: research-raw-v1-${{ github.run_id }}
+
+      - name: Prune old research caches
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --key research-raw-v1- --sort created_at --order desc --limit 50 --json id --jq '.[2:][].id' \
+            | xargs -r -n1 gh cache delete --repo "$GITHUB_REPOSITORY"
+
+      - name: Record results on the ledger (append-only history + latest)
+        run: |
+          set -e
+          TS=$(date -u +%Y%m%dT%H%M%SZ)
+          mkdir -p ledger/strat/ebsc_v1/latest ledger/strat/ebsc_v1/history/$TS
+          cp data/strat/ebsc_v1/*.json ledger/strat/ebsc_v1/latest/
+          cp data/strat/ebsc_v1/summary.json ledger/strat/ebsc_v1/history/$TS/
+          [ -f data/strat/ebsc_v1/registry.json ] && cp data/strat/ebsc_v1/registry.json ledger/strat/ebsc_v1/history/$TS/ || true
+          cp config/strategies/ebsc_v1.json ledger/strat/ebsc_v1/history/$TS/config.json
+          cd ledger
+          git config user.name "PT Terminal bot"
+          git config user.email "parthavpatel12-maker@users.noreply.github.com"
+          git add -A
+          git commit -m "EBSC v1 research run $TS (code ${GITHUB_SHA::7})" || echo "nothing to commit"
+          git push origin ledger
+
+      - name: Continue fetching if data collection is incomplete
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if grep -q '"status":"collecting_data"' data/strat/ebsc_v1/summary.json; then
+            echo "Data still being collected; scheduling another research run."
+            gh workflow run research.yml --repo "$GITHUB_REPOSITORY" --ref main
+          else
+            echo "Analysis complete; refreshing the site."
+            gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi

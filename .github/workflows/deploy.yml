@@ -77,12 +77,22 @@ jobs:
           gh cache list --repo "$GITHUB_REPOSITORY" --key data-v2- --sort created_at --order desc --limit 100 --json id --jq '.[3:][].id' \
             | xargs -r -n1 gh cache delete --repo "$GITHUB_REPOSITORY"
 
+      - name: Check out research ledger
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: ledger
+          path: ledger
+
       - name: Assemble site
         run: |
           mkdir -p _site
           cp -r index.html assets watchlist.txt _site/
           mkdir -p _site/data && cp -r data/. _site/data/ 2>/dev/null || true
           rm -f _site/data/state.json _site/data/sec_cik.json
+          rm -rf _site/data/research
+          if [ -d ledger/strat ]; then mkdir -p _site/data/strat && cp -r ledger/strat/. _site/data/strat/; fi
+          if [ -d ledger/alerts ]; then mkdir -p _site/data/alerts && cp -r ledger/alerts/. _site/data/alerts/; fi
           touch _site/.nojekyll
           du -sh _site _site/data || true
 
