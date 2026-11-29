@@ -54,9 +54,25 @@ Browser ─► index.html + assets/js/* (ES modules) ─► data/*.json + Tradin
 
 Coverage: S&P 500 + Nasdaq-100 + ~60 ETFs + [`watchlist.txt`](watchlist.txt). Any other ticker still gets live TradingView panels. Name search covers about 13,000 U.S.-listed stocks and ETFs.
 
+## Multiple sources, automatic fallback
+
+Every price shows **where it came from and how old it is**, and is cross-checked against a second independent source:
+
+| Asset | Sources, freshest first |
+|---|---|
+| U.S. stocks & ETFs | Finnhub real-time (your free key, LIVE mode) → Yahoo hourly → TradingView widget (15-min delayed) |
+| Crypto | CoinGecko live → Yahoo hourly → TradingView |
+| Forex | Yahoo hourly → ECB official reference rate → open-source currency API → TradingView |
+| Gold, silver, platinum, palladium | Yahoo futures (hourly) → open-source currency API (spot) → TradingView (OANDA spot) |
+| Indices, energy, rates | Yahoo hourly → TradingView (OANDA / FRED symbols allowed on embedded sites) |
+
+When TradingView refuses a symbol on embedded sites (all `TVC:` symbols, CME/COMEX/NYMEX futures, NSE indices), the terminal uses allowed equivalents (FRED yields, OANDA index and commodity CFDs) or our own backup chart.
+
+**Refresh:** each GitHub Actions run schedules the next one (about every 10 minutes during U.S. market hours, 40 minutes otherwise), with cron as a backup.
+
 ## Data sources
 
-TradingView widgets (live; some exchanges are 15-minute delayed on the free widgets) · Yahoo Finance via [yfinance](https://github.com/ranaroussi/yfinance) · U.S. Treasury · BLS · FRED (when reachable) · Nasdaq Trader symbol directory · Google News RSS · SEC EDGAR (filing links) · optional Finnhub (your own free key, kept in your browser).
+TradingView widgets (U.S. stocks 15-minute delayed; FX/crypto/metals live) · Finnhub (real-time, your own free key) · CoinGecko · ECB reference rates (Frankfurter) · open-source currency API (fawazahmed0, jsDelivr) · Yahoo Finance via [yfinance](https://github.com/ranaroussi/yfinance) · U.S. Treasury · BLS · FRED (when reachable) · Nasdaq Trader symbol directory · Google News RSS · SEC EDGAR (filing links) · optional Finnhub (your own free key, kept in your browser).
 
 ## Disclaimer
 

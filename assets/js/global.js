@@ -357,7 +357,9 @@ WEI · TOP · ECO · GC · EQS · PORT → market-wide functions</pre>
       <div class="section-lbl">SECURITY FUNCTIONS</div><table class="t compact">${sec.map(([k, v]) => `<tr><td><b class="amber">${k}</b></td><td style="text-align:left">${v}</td></tr>`).join("")}</table>
       <div class="section-lbl">MARKET FUNCTIONS</div><table class="t compact">${glob.map(([k, v]) => `<tr><td><a href="#/${k}"><b>${k}</b></a></td><td style="text-align:left">${v}</td></tr>`).join("")}</table></div></div>
     ${panel("WHERE THE DATA COMES FROM", `<ul class="plain">
-      <li><b>Live prices, charts, gauges, heatmaps:</b> TradingView widgets, streaming in the browser</li>
+      <li><b>Live prices, charts, gauges, heatmaps:</b> TradingView widgets, streaming in the browser (U.S. stocks are 15 minutes delayed by exchange rules; forex, crypto and metals are live)</li>
+      <li><b>Real-time U.S. stocks:</b> Finnhub, with your own free key (⚙ Settings → LIVE mode)</li>
+      <li><b>Cross-checks:</b> CoinGecko (crypto), ECB reference rates (forex), an open-source currency API (forex and precious metals), and our hourly backup data for 44 indices, rates, metals, energy, FX and crypto. Every price shows its source and age.</li>
       <li><b>Hourly for ~600 securities</b> (S&amp;P 500, Nasdaq-100, major ETFs, <a href="${REPO}/blob/main/watchlist.txt" target="_blank" rel="noopener">your watchlist</a>): last price, technicals and signals via Yahoo Finance (yfinance)</li>
       <li><b>Refreshed at least daily:</b> analyst ratings and targets by firm, estimates, holders, insiders, dividends, statements, options chains (the most active names refresh hourly while the market is open)</li>
       <li><b>Official filings:</b> one click from FA to every 10-K and 10-Q on SEC EDGAR</li>
