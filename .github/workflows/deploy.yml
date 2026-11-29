@@ -11,6 +11,8 @@ on:
   schedule:
     # every hour, every day (quotes refresh for all ~600 tickers; fundamentals roll through in batches)
     - cron: "23 * * * *"
+    # backup slot: GitHub sometimes delays or drops scheduled runs under load; extra runs are cheap (cache makes them incremental)
+    - cron: "53 */2 * * *"
 
 permissions:
   contents: read
