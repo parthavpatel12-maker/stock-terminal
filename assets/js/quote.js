@@ -111,8 +111,10 @@ export async function getQuote(r, rec) {
   const best = { ...all[0] };
   // fill missing change from a source that has the previous close
   if (!isNum(best.chp)) {
-    const ref = all.find((x) => isNum(x.pc));
-    if (ref) { best.pc = ref.pc; best.ch = best.p - ref.pc; best.chp = (best.p / ref.pc - 1) * 100; }
+    // borrow the % move from another source (never its previous close: spot and futures, or two venues,
+    // can sit at slightly different levels, which would distort the change)
+    const ref = all.find((x) => isNum(x.chp));
+    if (ref) { best.chp = ref.chp; best.ch = best.p - best.p / (1 + ref.chp / 100); best.pc = best.p - best.ch; best.note += ` · day change from ${ref.src}`; }
   }
   const check = all.slice(1).map((x) => ({ src: x.src, p: x.p, t: x.t, diff: (x.p / best.p - 1) * 100 }));
   return { ...best, sources: all.map((x) => x.src), check };
