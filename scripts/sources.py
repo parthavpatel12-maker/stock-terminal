@@ -108,10 +108,40 @@ def _add_extras(u: dict) -> dict:
 sec_limiter = RateLimiter(8)
 
 
+SEC_UAS = [SEC_UA, "PT Terminal parthavpatel12-maker@users.noreply.github.com",
+           "Mozilla/5.0 (compatible; PT-Terminal/2.0; +https://github.com/parthavpatel12-maker/stock-terminal) parthavpatel12-maker@users.noreply.github.com"]
+_sec_ua = None
+_sec_blocked = False
+
+
 def sec_get(url: str) -> bytes:
-    sec_limiter.wait()
+    """SEC EDGAR with fair-access identification; probes UA formats once, then reuses the one that works."""
+    global _sec_ua, _sec_blocked
+    import urllib.error
+    import urllib.request
+
+    if _sec_blocked:
+        raise RuntimeError("SEC unreachable from this runner")
     host = urllib.parse.urlparse(url).netloc
-    return http_get(url, headers={"User-Agent": SEC_UA, "Accept-Encoding": "identity", "Host": host, "Accept": "application/json, */*"}, timeout=60, retries=1)
+    for ua in ([_sec_ua] if _sec_ua else SEC_UAS):
+        sec_limiter.wait()
+        req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept-Encoding": "identity", "Host": host, "Accept": "application/json,text/html,*/*"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = r.read()
+            if _sec_ua is None:
+                _sec_ua = ua
+                print(f"SEC: access OK with user agent #{SEC_UAS.index(ua) + 1}")
+            return data
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                raise
+            body = e.read()[:300].decode("utf-8", "ignore").replace("\n", " ")
+            print(f"SEC: HTTP {e.code} with UA #{SEC_UAS.index(ua) + 1 if ua in SEC_UAS else '?'}: {body[:220]}")
+            if _sec_ua:
+                raise
+    _sec_blocked = True
+    raise RuntimeError("SEC refused every user agent (likely blocks this runner's IP range)")
 
 
 def build_search_index(universe: dict, force: bool = False) -> dict:
