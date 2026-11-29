@@ -54,6 +54,15 @@ jobs:
           EARN_BUDGET_S: "3000"
         run: python -m research.run
 
+      - name: Calendar and cycle experiments (predeclared, dev/test split)
+        id: cycles
+        if: always()
+        continue-on-error: true
+        working-directory: scripts
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python -m research.cycles
+
       - name: Save research data cache
         if: always()
         uses: actions/cache/save@v4
@@ -79,6 +88,12 @@ jobs:
           cp data/strat/ebsc_v1/summary.json ledger/strat/ebsc_v1/history/$TS/
           [ -f data/strat/ebsc_v1/registry.json ] && cp data/strat/ebsc_v1/registry.json ledger/strat/ebsc_v1/history/$TS/ || true
           cp config/strategies/ebsc_v1.json ledger/strat/ebsc_v1/history/$TS/config.json
+          if [ -f data/strat/cycles_v1/summary.json ]; then
+            mkdir -p ledger/strat/cycles_v1/latest ledger/strat/cycles_v1/history/$TS
+            cp data/strat/cycles_v1/summary.json ledger/strat/cycles_v1/latest/
+            cp data/strat/cycles_v1/summary.json ledger/strat/cycles_v1/history/$TS/
+            cp config/strategies/cycles_v1.json ledger/strat/cycles_v1/history/$TS/config.json
+          fi
           cd ledger
           git config user.name "PT Terminal bot"
           git config user.email "parthavpatel12-maker@users.noreply.github.com"

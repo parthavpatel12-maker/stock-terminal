@@ -82,10 +82,38 @@ async function swing(el) {
 }
 
 // ============================================================ EVIDENCE
+function cyclesPanel(cy) {
+  if (!cy?.experiments) return panel("CALENDAR & CYCLE EXPERIMENTS", empty("The predeclared calendar and cycle tests run with the weekly research job; results appear after its first run."));
+  const V = { PERSISTED: "bull", FADED: "neutral", "NO EVIDENCE": "bear", "NOT TESTABLE": "" };
+  const eff = (k, x) => {
+    if (!x || x.insufficient) return "—";
+    if (k === "HALLOWEEN") return `${pp(x.effect_6m, 2)} per 6 months <small class="dim">CI ${ci(x.ci, (v) => pp(v, 2))} · ${x.winter_beat_summer_years}/${x.n_years} yrs</small>`;
+    return `${isNum(x.effect_bp) ? (x.effect_bp > 0 ? "+" : "") + f2(x.effect_bp, 1) : "—"} bp/day <small class="dim">CI ${x.ci?.[0] != null ? `${f2(x.ci[0] * 1e4, 1)} to ${f2(x.ci[1] * 1e4, 1)}` : "—"} · n=${fInt(x.n_in)}</small>`;
+  };
+  const rows = Object.values(cy.experiments).map((e) => {
+    let dev, test;
+    if (e.id === "SPECTRAL") {
+      dev = `strongest cycle ${f2(e.dev_peak_period_days, 0)} days · null p ${f2(e.null_p, 3)}`;
+      const t = e.test_forecast;
+      test = `sign hit ${pu(t.sign_hit_rate)} vs ${pu(t.always_up_hit_rate)} always-up · corr ${f2(t.corr, 3)}<br><small class="dim">test's own top cycles: ${e.test_top_peaks.slice(0, 3).map((p) => `${f2(p[0], 0)}d`).join(", ")}</small>`;
+    } else if (e.id === "VR") {
+      const f = (a) => a.map((x) => `VR(${x.q}) ${f2(x.vr, 3)} <small class="dim">p ${f2(x.p_two_sided, 3)}</small>`).join(" · ");
+      dev = f(e.dev); test = f(e.test);
+    } else { dev = eff(e.id, e.dev); test = eff(e.id, e.test); }
+    return `<tr><td>${esc(e.name)}<br><small class="dim">${esc(e.literature || "")}</small></td><td style="text-align:left">${dev}</td><td>${f2(e.p_dev_holm, 3)}</td><td style="text-align:left">${test}</td><td><span class="pill ${V[e.verdict] || ""}">${esc(e.verdict)}</span></td></tr>`;
+  }).join("");
+  const tr = (k) => { const x = cy.experiments[k]?.test_rule; return x ? `${esc(cy.experiments[k].name)}: rule CAGR ${pp(x.rule.cagr)} (max DD ${pp(x.rule.max_dd)}, invested ${pu(x.time_invested, 0)} of days) vs buy-and-hold ${pp(x.buy_hold.cagr)} (max DD ${pp(x.buy_hold.max_dd)})` : ""; };
+  return panel("CALENDAR & CYCLE EXPERIMENTS (PREDECLARED)", `<div class="small">${esc(cy.data.series)} daily, development ${esc(cy.data.first)} to 1999, untouched test 2000 to ${esc(cy.data.last)}. Holm-adjusted across all experiments; block-bootstrap inference. Failures are published too.</div>
+    <div class="scroll-x"><table class="t compact"><thead><tr><th>Experiment</th><th>Development effect</th><th>Holm p</th><th>Test effect</th><th>Verdict</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="section-lbl">TRADING-RULE CHECK, TEST PERIOD (5 BPS PER SWITCH, CASH EARNS 0%)</div><div class="small">${tr("TOM")}<br>${tr("HALLOWEEN")}</div>
+    <div class="section-lbl">NOT TESTED, AND WHY</div><ul class="plain small">${cy.not_tested.map((x) => `<li><b>${esc(x.name)}</b>: ${esc(x.why)}</li>`).join("")}</ul>
+    <div class="small dim">Config v${esc(cy.config_version)} · sha ${esc(cy.config_sha256_16)} · code ${esc(cy.code_commit)} · <a href="config/strategies/cycles_v1.json" target="_blank">rules</a> · <a href="${REPO}/tree/ledger/strat/cycles_v1/history" target="_blank" rel="noopener">every run</a></div>`, { cls: "span3" });
+}
+
 async function evidence(el) {
-  const [s, reg, cfg, live] = await Promise.all([getJSON(SUM), getJSON(REG), getJSON("../" + CFG), getJSON("strat_live.json")]);
+  const [s, reg, cfg, live, cy] = await Promise.all([getJSON(SUM), getJSON(REG), getJSON("../" + CFG), getJSON("strat_live.json"), getJSON("strat/cycles_v1/latest/summary.json")]);
   if (!s || s.status !== "ok") {
-    el.innerHTML = panel("EVIDENCE", empty(s?.status === "collecting_data" ? `Historical data is still being collected (${fInt(s.coverage?.current_with_earnings)} of ${fInt(s.coverage?.current_members)} current members have earnings history). The research job keeps re-running until coverage reaches 90%.` : "The research job has not published results yet."));
+    el.innerHTML = cyclesPanel(cy) + panel("EVIDENCE", empty(s?.status === "collecting_data" ? `Historical data is still being collected (${fInt(s.coverage?.current_with_earnings)} of ${fInt(s.coverage?.current_members)} current members have earnings history). The research job keeps re-running until coverage reaches 90%.` : "The research job has not published results yet."));
     return;
   }
   const G = s.groups, M = s.models, P = s.portfolio, fwd = (live?.events || []).filter((e) => e.state === "CLOSED");
@@ -154,7 +182,8 @@ async function evidence(el) {
         ["Excluded events", esc(Object.entries(s.lineage.exclusions || {}).map(([k, v]) => `${k}: ${v}`).join(" · "))]])
         + `<div class="section-lbl">KNOWN BIASES</div><ul class="plain small">${s.lineage.known_biases.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
         <a class="more" href="${REPO}/tree/ledger/strat/ebsc_v1/history" target="_blank" rel="noopener">Every past research run (append-only ledger) →</a> · <a class="more" href="data/${TRADES}" target="_blank">All trades (JSON) →</a> · <a class="more" href="${REPO}/blob/ledger/alerts/ebsc_v1.jsonl" target="_blank" rel="noopener">Live alert ledger →</a>`, { cls: "span2" })}
-      ${panel("STRATEGY 2: GUIDANCE RAISES (GRC)", `<p class="small">Your original hypothesis was that a raised full-year guidance, confirmed by a sector-relative gain, predicts 10-session returns. It needs timestamped old and new guidance from company releases. The free source (SEC EDGAR 8-K filings) blocks our GitHub servers, and no free dataset with that history is reachable, so it can't be backtested honestly.</p><p class="small">It runs as a <b>forward-only ledger</b>: raises are captured as they're published, and results stay <b>Unmeasured</b> until enough closed alerts accumulate. Reconstructed history will never be shown as live history.</p>`)}</div>`;
+      ${panel("STRATEGY 2: GUIDANCE RAISES (GRC)", `<p class="small">Your original hypothesis was that a raised full-year guidance, confirmed by a sector-relative gain, predicts 10-session returns. It needs timestamped old and new guidance from company releases. The free source (SEC EDGAR 8-K filings) blocks our GitHub servers, and no free dataset with that history is reachable, so it can't be backtested honestly.</p><p class="small">It runs as a <b>forward-only ledger</b>: raises are captured as they're published, and results stay <b>Unmeasured</b> until enough closed alerts accumulate. Reconstructed history will never be shown as live history.</p>`)}</div>
+    <div style="margin-top:8px">${cyclesPanel(cy)}</div>`;
 
   const rel = (oos.reliability || []).filter((r) => r.n > 0);
   if (rel.length) chart("relChart", { type: "scatter", data: { datasets: [
