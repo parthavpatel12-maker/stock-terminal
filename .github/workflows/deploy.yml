@@ -49,13 +49,15 @@ jobs:
         run: pip install -r scripts/requirements.txt
 
       - name: Refresh market data
-        timeout-minutes: 44
+        timeout-minutes: 46
         continue-on-error: true
         working-directory: scripts
         env:
+          PYTHONUNBUFFERED: "1"
+          HARD_MINUTES: "38"
           # code pushes deploy quickly; scheduled runs do the heavy lifting
           DEEP_MINUTES: ${{ github.event_name == 'push' && '5' || inputs.deep_minutes || '22' }}
-        run: python run.py
+        run: python -u run.py
 
       - name: Save data cache
         if: always()

@@ -31,6 +31,11 @@ DEEP_MAX_AGE_H = float(os.environ.get("DEEP_MAX_AGE_H", "20"))
 WORKERS = int(os.environ.get("WORKERS", "3"))
 HOT_OPTIONS = int(os.environ.get("HOT_OPTIONS", "100"))
 START = time.monotonic()
+HARD_MINUTES = float(os.environ.get("HARD_MINUTES", "38"))  # whole run must end by this
+
+
+def log(*a):
+    print(f"[{(time.monotonic() - START) / 60:5.1f}m]", *a, flush=True)
 
 STATE_PATH = DATA / "state.json"
 state = read_json(STATE_PATH, {}) or {}
@@ -75,7 +80,7 @@ def fast_phase(members: dict) -> dict:
             df = yf.download(chunk, period="1y", interval="1d", auto_adjust=False, group_by="ticker", threads=True,
                              progress=False, actions=False, timeout=30)
         except Exception as e:
-            print(f"fast: batch {i} failed: {e}")
+            log(f"fast: batch {i} failed: {e}")
             continue
         if df is None or df.empty:
             continue
@@ -88,12 +93,12 @@ def fast_phase(members: dict) -> dict:
             except Exception:
                 pass
         time.sleep(1)
-    print(f"fast: bars for {len(bars)}/{len(syms)} tickers ({elapsed_min():.1f} min)")
+    log(f"fast: bars for {len(bars)}/{len(syms)} tickers ({elapsed_min():.1f} min)")
     for s, sub in bars.items():
         try:
             update_fast(s, members[s], sub)
         except Exception as e:
-            print(f"fast: {s} update failed: {e}")
+            log(f"fast: {s} update failed: {e}")
     return bars
 
 
@@ -178,9 +183,10 @@ def options_phase(members: dict) -> None:
     hot += [s for s, m in members.items() if m.get("x") and s not in hot]
     hot = [s for s in hot if age_hours(state["opt"].get(s)) > 0.75]
     done = 0
-    with ThreadPoolExecutor(WORKERS) as ex:
-        futs = {ex.submit(options_for, s, 4): s for s in hot}
-        for f in as_completed(futs):
+    ex = ThreadPoolExecutor(WORKERS)
+    futs = {ex.submit(options_for, s, 4): s for s in hot}
+    try:
+        for f in as_completed(futs, timeout=max(60, min(12, HARD_MINUTES - elapsed_min() - 20) * 60)):
             s = futs[f]
             try:
                 o = f.result()
@@ -191,9 +197,13 @@ def options_phase(members: dict) -> None:
                     done += 1
             except Exception as e:
                 if is_rate_limit(e):
-                    print("options: rate limited, stopping")
+                    log("options: rate limited, stopping")
                     break
-    print(f"options: refreshed {done}/{len(hot)} hot chains ({elapsed_min():.1f} min)")
+    except Exception:
+        log("options: time budget used up")
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    log(f"options: refreshed {done}/{len(hot)} hot chains ({elapsed_min():.1f} min)")
 
 
 # =================================================================== DEEP
@@ -408,7 +418,7 @@ def deep_one(s: str, meta: dict, cik: int | None, rf: float | None) -> None:
             try:
                 new["sec"] = sources.sec_financials(cik)
             except Exception as e:
-                print(f"  {s}: SEC failed: {e}")
+                log(f"  {s}: SEC failed: {e}")
 
     # ---- analysts
     if not is_fund:
@@ -522,7 +532,7 @@ def deep_one(s: str, meta: dict, cik: int | None, rf: float | None) -> None:
         q_ = f'"{nm.strip()}" OR "{s.replace("-", ".")} stock"' if nm and not is_fund else f'"{s}" ETF'
         news = sources.google_news(q_ + " when:30d", 50)
     except Exception as e:
-        print(f"  {s}: news failed: {e}")
+        log(f"  {s}: news failed: {e}")
     seen = {n["title"].lower()[:80] for n in news}
     for n in safe(lambda: tk.news, []) or []:
         cn = n.get("content", n)
@@ -561,49 +571,70 @@ def deep_phase(members: dict, cikmap: dict, rf: float | None) -> None:
     global rate_hits
     queue = sorted(members, key=lambda s: (state["deep"].get(s) or ""))
     queue = [s for s in queue if age_hours(state["deep"].get(s)) > DEEP_MAX_AGE_H]
-    print(f"deep: {len(queue)} tickers due; budget {DEEP_MINUTES} min")
+    budget = min(DEEP_MINUTES, HARD_MINUTES - elapsed_min() - 5)
+    log(f"deep: {len(queue)} tickers due; budget {budget:.1f} min")
+    if budget <= 1 or not queue:
+        return
+    submit_until = time.monotonic() + budget * 60
+    hard_until = submit_until + 120          # in-flight work gets 2 more minutes, then is abandoned
     done = fail = 0
-    deadline = START + DEEP_MINUTES * 60 + 60
     it = iter(queue)
     stop = False
-    with ThreadPoolExecutor(WORKERS) as ex:
-        running = {}
+    ex = ThreadPoolExecutor(WORKERS)
+    running = {}
 
-        def submit_next():
-            for s in it:
-                running[ex.submit(deep_one, s, members[s], cikmap.get(s), rf)] = s
-                return True
-            return False
+    def submit_next():
+        for s in it:
+            running[ex.submit(timed_deep, s, members[s], cikmap.get(s), rf)] = s
+            return True
+        return False
 
-        for _ in range(WORKERS):
-            submit_next()
+    for _ in range(WORKERS):
+        submit_next()
+    try:
         while running:
-            for f in as_completed(list(running)):
-                s = running.pop(f)
-                try:
-                    f.result()
-                    done += 1
-                    with lock:
-                        state["deep"][s] = now_iso()
-                except Exception as e:
-                    fail += 1
-                    if is_rate_limit(e):
-                        rate_hits += 1
-                        print(f"deep: rate limited on {s} (hit {rate_hits}); cooling down 60s")
-                        time.sleep(60)
-                        if rate_hits >= 3:
-                            stop = True
-                    else:
-                        print(f"deep: {s} failed: {str(e)[:160]}")
-                        with lock:  # don't retry a broken symbol every hour
-                            state["deep"][s] = (datetime.now(timezone.utc) - timedelta(hours=DEEP_MAX_AGE_H - 6)).isoformat()
-                if (done + fail) % 25 == 0:
-                    print(f"deep: {done} ok / {fail} failed ({elapsed_min():.1f} min)")
-                    write_json(STATE_PATH, state)
-                if not stop and time.monotonic() < deadline:
-                    submit_next()
+            left = hard_until - time.monotonic()
+            if left <= 0:
+                log(f"deep: abandoning {len(running)} stuck tasks: {', '.join(running.values())}")
                 break
-    print(f"deep: finished {done} ok, {fail} failed, {len(queue) - done - fail} left for later ({elapsed_min():.1f} min)")
+            try:
+                f = next(as_completed(list(running), timeout=left))
+            except Exception:
+                continue
+            s = running.pop(f)
+            try:
+                f.result()
+                done += 1
+                with lock:
+                    state["deep"][s] = now_iso()
+            except Exception as e:
+                fail += 1
+                if is_rate_limit(e):
+                    rate_hits += 1
+                    log(f"deep: rate limited on {s} (hit {rate_hits}); cooling down 45s")
+                    time.sleep(45)
+                    if rate_hits >= 3:
+                        stop = True
+                else:
+                    log(f"deep: {s} failed: {str(e)[:160]}")
+                    with lock:  # don't retry a broken symbol every hour
+                        state["deep"][s] = (datetime.now(timezone.utc) - timedelta(hours=DEEP_MAX_AGE_H - 6)).isoformat()
+            if (done + fail) % 25 == 0:
+                log(f"deep: {done} ok / {fail} failed")
+                write_json(STATE_PATH, state)
+            if not stop and time.monotonic() < submit_until:
+                submit_next()
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    log(f"deep: finished {done} ok, {fail} failed, {len(queue) - done - fail} left for later")
+
+
+def timed_deep(s, meta, cik, rf):
+    t0 = time.monotonic()
+    deep_one(s, meta, cik, rf)
+    dt = time.monotonic() - t0
+    if dt > 40:
+        log(f"deep: {s} slow ({dt:.0f}s)")
 
 
 # ================================================================= MARKET
@@ -670,7 +701,7 @@ def build_index(members: dict) -> None:
     cols = ["name", "type", "sector", "industry", "p", "chp", "mc", "pe", "fpe", "eveb", "ps", "pm", "rg", "dy", "r1m", "ytd",
             "r1y", "verdict", "score", "rating", "rmean", "upside", "earn", "vol", "rsi", "r5y", "beta", "idx", "asof", "deep"]
     write_json(DATA / "index.json", {"generated": now_iso(), "cols": cols, "rows": rows}, 4)
-    print(f"index: {len(rows)} tickers, {len(earn)} with earnings dates")
+    log(f"index: {len(rows)} tickers, {len(earn)} with earnings dates")
 
 
 def main() -> int:
@@ -681,16 +712,16 @@ def main() -> int:
     only = [x.strip().upper() for x in os.environ.get("ONLY", "").split(",") if x.strip()]
     if only:
         members = {s: members.get(s, {"s": s, "t": "EQUITY"}) for s in only}
-    print(f"universe: {len(members)} tickers")
+    log(f"universe: {len(members)} tickers")
     global DEEP_MINUTES
     if len(state["deep"]) < len(members) * 0.5:  # bootstrap: fill the cache faster
-        DEEP_MINUTES = max(DEEP_MINUTES, 32)
-        print(f"bootstrap mode: deep budget {DEEP_MINUTES} min")
+        DEEP_MINUTES = max(DEEP_MINUTES, 26)
+        log(f"bootstrap mode: deep budget {DEEP_MINUTES} min")
     cikmap = {}
     try:
         cikmap = sources.build_search_index(u)
     except Exception as e:
-        print(f"search index failed: {e}")
+        log(f"search index failed: {e}")
         traceback.print_exc()
 
     rf = None
@@ -698,44 +729,49 @@ def main() -> int:
         y = sources.build_yields()
         write_json(DATA / "yields.json", y)
         rf = next((p["yield"] for p in y["latest"]["points"] if abs(p["years"] - 0.25) < 1e-3), None)
-        print(f"yields: ok ({y['latest']['date']})")
+        log(f"yields: ok ({y['latest']['date']})")
     except Exception as e:
-        print(f"yields failed: {e}")
+        log(f"yields failed: {e}")
 
     fast_phase(members)
     write_json(STATE_PATH, state)
-    try:
-        options_phase(members)
-    except Exception as e:
-        print(f"options phase failed: {e}")
-    write_json(STATE_PATH, state)
-    try:
-        deep_phase(members, cikmap, rf)
-    except Exception as e:
-        print(f"deep phase failed: {e}")
-        traceback.print_exc()
-    write_json(STATE_PATH, state)
-
+    build_index(members)
     if age_hours((read_json(DATA / "macro.json", {}) or {}).get("generated")) > 6:
         try:
             mac = sources.build_macro()
             if len(mac["series"]) >= 5:
                 write_json(DATA / "macro.json", mac)
-            print(f"macro: {len(mac['series'])} series")
+            log(f"macro: {len(mac['series'])} series")
         except Exception as e:
-            print(f"macro failed: {e}")
+            log(f"macro failed: {e}")
     try:
         mn = sources.build_market_news()
         if mn["topics"]:
             write_json(DATA / "news.json", mn)
-        print(f"market news: {len(mn['topics'])} topics")
+        log(f"market news: {len(mn['topics'])} topics")
     except Exception as e:
-        print(f"market news failed: {e}")
-    build_index(members)
+        log(f"market news failed: {e}")
+    try:
+        options_phase(members)
+    except Exception as e:
+        log(f"options phase failed: {e}")
     write_json(STATE_PATH, state)
-    print(f"total {elapsed_min():.1f} min")
+    try:
+        deep_phase(members, cikmap, rf)
+    except Exception as e:
+        log(f"deep phase failed: {e}")
+        traceback.print_exc()
+    write_json(STATE_PATH, state)
+    build_index(members)
+    log("done")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = 1
+    try:
+        code = main()
+    finally:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code)  # don't wait on abandoned network threads
