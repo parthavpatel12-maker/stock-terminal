@@ -1,0 +1,25 @@
+{
+  "id": "GRC",
+  "version": "1.0.0",
+  "frozen": "2026-11-29",
+  "hypothesis": "Among S&P 500 companies, a company-issued raise to full-year guidance, followed by a positive sector-relative return in the first full regular session after publication, predicts a positive net return over the next ten trading sessions.",
+  "status": "FORWARD LEDGER · UNMEASURED",
+  "why_forward_only": "Testing this historically needs the old and new guidance with publication timestamps. The free source for that (SEC EDGAR 8-K exhibits) blocks GitHub's servers, and no free dataset with that history is reachable. Reconstructing it from today's news archives would leak hindsight, so the strategy is only recorded going forward.",
+  "detection": {
+    "source": "Google News RSS search over press-release and financial-news headlines (headline text only)",
+    "extractor": "fixed regular expressions in scripts/strat_live.py: classify_headline (RAISE / LOWER / REAFFIRM / MIXED; scope full-year / quarter / unspecified; basis adjusted / GAAP / unspecified; metrics) and match_company (exact normalized S&P 500 company name at the start of the headline, or a '(NYSE: XYZ)' ticker)",
+    "qualifies": "kind = RAISE and scope = full-year and not an analyst or price-target item",
+    "dedupe": "one event per ticker, calendar day and kind; the first observation wins and is never rewritten",
+    "limits": "Headlines rarely state the old and new ranges, so the size of the raise is not measured. GAAP and adjusted guidance are labelled only when the headline says which. Publication time is the news item's timestamp, which can lag the press release by minutes to hours; signals our system first saw after the entry open are marked EXPIRED."
+  },
+  "queries": [
+    "\"raises full-year\" guidance",
+    "\"raises\" \"outlook\" (prnewswire OR businesswire OR globenewswire)",
+    "\"raised\" \"guidance\" earnings S&P 500",
+    "\"lifts\" \"forecast\" annual",
+    "\"raises\" \"fiscal\" \"guidance\""
+  ],
+  "confirmation": "same as EBSC v1: stock close-to-close return minus its sector SPDR ETF in the first full regular session after publication > 0",
+  "hold_sessions_cost_bps": [10, 10],
+  "evaluation": "Results stay UNMEASURED until at least 100 closed forward alerts exist; then the EBSC promotion criteria apply unchanged."
+}

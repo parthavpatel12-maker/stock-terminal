@@ -846,7 +846,7 @@ def main() -> int:
     try:  # Strategies: live EBSC alert ledger (append-only)
         from strat_live import run_live
         ld = os.environ.get("LEDGER_DIR")
-        run_live(members, bars, DATA, Path(ld) if ld else None, log)
+        run_live(members, bars, DATA, Path(ld) if ld else None, log, google_news=sources.google_news)
     except Exception as e:
         log(f"strat-live failed: {e}")
         traceback.print_exc()
