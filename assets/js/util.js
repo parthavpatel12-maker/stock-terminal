@@ -31,6 +31,14 @@ export const frac = (v, d = 2) => (isNum(v) ? fPct(v * 100, d, false) : "—");
 export const fracS = (v, d = 1) => (isNum(v) ? fPct(v * 100, d, true) : "—");
 // yfinance returns dividend yield in percent in newer versions (0.45 = 0.45%), as a fraction in older ones
 export const divY = (v) => (isNum(v) ? fPct(v < 0.2 ? v * 100 : v, 2, false) : "—");
+// preferred: yield computed in the pipeline as annual dividend / price (always percent)
+export const recYield = (rec) => {
+  const d = rec?.div || {}, p = rec?.quote?.p;
+  if (isNum(d.rate) && d.rate > 0 && isNum(p) && p > 0) return fPct((d.rate / p) * 100, 2, false);
+  if (isNum(d.ypct)) return fPct(d.ypct, 2, false);
+  return divY(d.yield);
+};
+export const pctY = (v) => (isNum(v) ? fPct(v, 2, false) : "—");
 export const cls = (v) => (isNum(v) ? (v > 0 ? "up" : v < 0 ? "down" : "") : "");
 export const sgn = (v, d = 2) => (isNum(v) ? `<span class="${cls(v)}">${v > 0 ? "+" : ""}${v.toFixed(d)}</span>` : "—");
 export const pctC = (v, d = 2) => `<span class="${cls(v)}">${fPct(v, d)}</span>`;

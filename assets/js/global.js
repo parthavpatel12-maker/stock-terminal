@@ -1,5 +1,5 @@
 // Market-wide functions.
-import { $, $$, esc, f2, fInt, fPct, fBig, ratio, frac, fracS, divY, cls, pctC, fDate, ago, isNum, median, getJSON, loadIndex,
+import { pctY, $, $$, esc, f2, fInt, fPct, fBig, ratio, frac, fracS, divY, cls, pctC, fDate, ago, isNum, median, getJSON, loadIndex,
   store, panel, tvPanel, kv, empty, seg, onSeg, sparkSVG, sortTable, chart, GRID, COLORS, SELF, REPO } from "./util.js";
 import { tv, tvMini } from "./tv.js";
 
@@ -175,7 +175,7 @@ const PRESETS = {
   value: ["Value: P/E < 15, upside > 10%", (x) => isNum(x.pe) && x.pe > 0 && x.pe < 15 && (x.upside ?? 0) > 10],
   growth: ["Growth: revenue +20%, net margin > 10%", (x) => (x.rg ?? 0) > 0.2 && (x.pm ?? 0) > 0.1],
   quality: ["Quality: margin > 20%, fwd P/E < 30", (x) => (x.pm ?? 0) > 0.2 && isNum(x.fpe) && x.fpe > 0 && x.fpe < 30],
-  income: ["Income: yield > 3%", (x) => isNum(x.dy) && (x.dy < 0.2 ? x.dy * 100 : x.dy) > 3],
+  income: ["Income: yield > 3%", (x) => isNum(x.dy) && x.dy > 3],
   momentum: ["Momentum: 1Y +30%, signal ≥ +2", (x) => (x.r1y ?? 0) > 30 && (x.score ?? 0) >= 2],
   oversold: ["Oversold: RSI < 30", (x) => isNum(x.rsi) && x.rsi < 30],
   bull: ["Strong bullish signal", (x) => (x.verdict || "").startsWith("STRONG BULL")],
@@ -199,7 +199,7 @@ async function EQS(el) {
     <div class="grid" style="margin-top:8px">${tvPanel("TRADINGVIEW SCREENER · ALL US STOCKS", "w-screener", 640, { cls: "span3" })}</div>`;
   const cols = [["s", "Ticker", (v) => tick(v)], ["name", "Name", (v) => `<span class="dim">${esc((v || "").slice(0, 26))}</span>`], ["sector", "Sector", (v) => `<span class="dim">${esc((v || "").slice(0, 16))}</span>`],
     ["p", "Price", (v) => f2(v)], ["chp", "Chg %", (v) => pctC(v)], ["mc", "Mkt cap", (v) => fBig(v)], ["pe", "P/E", ratio], ["fpe", "Fwd P/E", ratio], ["eveb", "EV/EBITDA", ratio],
-    ["pm", "Margin", (v) => frac(v, 1)], ["rg", "Rev gr.", (v) => fracS(v, 1)], ["dy", "Yield", divY], ["ytd", "YTD", (v) => pctC(v, 1)], ["r1y", "1Y", (v) => pctC(v, 1)], ["r5y", "5Y", (v) => pctC(v, 0)],
+    ["pm", "Margin", (v) => frac(v, 1)], ["rg", "Rev gr.", (v) => fracS(v, 1)], ["dy", "Yield", pctY], ["ytd", "YTD", (v) => pctC(v, 1)], ["r1y", "1Y", (v) => pctC(v, 1)], ["r5y", "5Y", (v) => pctC(v, 0)],
     ["rsi", "RSI", (v) => f2(v, 0)], ["rating", "Street", (v) => esc((v || "—").replace(/_/g, " "))], ["upside", "Upside", (v) => pctC(v, 1)], ["score", "Signal", (v, x) => verdictPill(x.verdict, v)], ["earn", "Earnings", (v) => (v ? fDate(v, { month: "short", day: "numeric" }) : "—")]];
   const draw = () => {
     const P = PRESETS[$("#eqP").value][1], S = $("#eqS").value, T = $("#eqT").value, M = +$("#eqM").value, Q = $("#eqQ").value.toUpperCase();
@@ -245,7 +245,7 @@ async function PORT(el, arg) {
     rows.forEach((r) => (sec[r.sector] = (sec[r.sector] || 0) + (r.w || 0)));
     $("#pAlloc").innerHTML = rows.length ? `<div class="recbars">${Object.entries(sec).sort((a, b) => b[1] - a[1]).map(([k, w]) => `<div class="recbar"><span>${esc(k)}</span><div class="bar"><span style="width:${w}%;background:var(--amber)"></span></div><span class="n">${w.toFixed(1)}%</span></div>`).join("")}</div>` : empty("—");
     const wb = rows.reduce((s, r) => s + (isNum(r.beta) ? r.beta * (r.w || 0) / 100 : 0), 0);
-    const inc = rows.reduce((s, r) => s + (isNum(r.dy) && r.val ? r.val * (r.dy < 0.2 ? r.dy : r.dy / 100) : 0), 0);
+    const inc = rows.reduce((s, r) => s + (isNum(r.dy) && r.val ? r.val * r.dy / 100 : 0), 0);
     const top = rows.length ? Math.max(...rows.map((r) => r.w || 0)) : null;
     $("#pRisk").innerHTML = rows.length ? kv([["Weighted beta", f2(wb)], ["Largest position", fPct(top, 1, false)], ["Holdings", rows.length], ["Est. annual dividends", fBig(inc)], ["Portfolio yield", tot ? fPct((inc / tot) * 100, 2, false) : "—"],
       ["Bearish signals", rows.filter((r) => (r.verdict || "").includes("BEAR")).map((r) => r.s).join(", ") || "none"]]) + `<div class="small">A beta of 1.2 means the portfolio has tended to move about 20% more than the S&P 500.</div>` : empty("—");

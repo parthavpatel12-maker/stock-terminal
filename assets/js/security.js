@@ -1,5 +1,5 @@
 // Security-level functions (Bloomberg-style mnemonics).
-import { $, $$, esc, f2, fInt, fPct, fBig, ratio, frac, fracS, divY, cls, pctC, fDate, ago, isNum, median, getJSON, loadIndex,
+import { recYield, $, $$, esc, f2, fInt, fPct, fBig, ratio, frac, fracS, divY, cls, pctC, fDate, ago, isNum, median, getJSON, loadIndex,
   finnhub, store, panel, tvPanel, kv, empty, seg, onSeg, sparkSVG, sortTable, chart, GRID, COLORS, SELF, REPO } from "./util.js";
 import { tv, tvChart } from "./tv.js";
 
@@ -112,7 +112,7 @@ function statsHTML(rec) {
     ["Volume / 3M avg", `${fBig(q.v, "")} / ${fBig(q.av, "")}`], [fund ? "Fund assets" : "Market cap", fBig(fund ? v.aum ?? q.mc : q.mc)],
   ];
   if (fund) {
-    rows.push("FUND", ["Expense ratio", isNum(v.expense_ratio) ? fPct(v.expense_ratio, 2, false) : "—"], ["Yield", divY(v.fund_yield ?? rec.div?.yield)], ["NAV", f2(v.nav)], ["Beta (5Y)", f2(q.beta ?? p.beta5y)]);
+    rows.push("FUND", ["Expense ratio", isNum(v.expense_ratio) ? fPct(v.expense_ratio, 2, false) : "—"], ["Yield", isNum(v.fund_yield) ? divY(v.fund_yield) : recYield(rec)], ["NAV", f2(v.nav)], ["Beta (5Y)", f2(q.beta ?? p.beta5y)]);
   } else {
     rows.push("VALUATION", ["P/E (TTM)", ratio(v.trailing_pe)], ["Forward P/E", ratio(v.forward_pe)], ["PEG", ratio(v.peg)], ["EV/EBITDA", ratio(v.ev_ebitda)],
       ["EV/Sales", ratio(v.ev_revenue)], ["Price/Sales", ratio(v.price_to_sales)], ["Price/Book", ratio(v.price_to_book)], ["Price/FCF", ratio(v.p_fcf)],
@@ -120,7 +120,7 @@ function statsHTML(rec) {
       "QUALITY", ["Gross margin", frac(v.gross_margin)], ["Operating margin", frac(v.operating_margin)], ["Net margin", frac(v.profit_margin)],
       ["ROE / ROA", `${frac(v.roe)} / ${frac(v.roa)}`], ["Revenue growth (YoY)", fracS(v.revenue_growth)], ["Earnings growth (YoY)", fracS(v.earnings_growth)],
       ["Debt / equity", isNum(v.debt_to_equity) ? f2(v.debt_to_equity / 100) + "×" : "—"], ["Current ratio", f2(v.current_ratio)],
-      ["Cash / debt", `${fBig(v.cash)} / ${fBig(v.debt)}`], ["Dividend yield", divY(rec.div?.yield)], ["Beta", f2(q.beta ?? p.beta5y)],
+      ["Cash / debt", `${fBig(v.cash)} / ${fBig(v.debt)}`], ["Dividend yield", recYield(rec)], ["Beta", f2(q.beta ?? p.beta5y)],
       ["Short % float", frac(q.short_pct)]);
   }
   rows.push("TREND", ["50-day MA", f2(t.sma50) + vsMA(t.sma50)], ["200-day MA", f2(t.sma200) + vsMA(t.sma200)], ["RSI (14)", f2(t.rsi14, 1)],
@@ -193,7 +193,7 @@ async function DES(body, r, rec) {
   const acts = (a.actions || []).slice(0, 6);
   const right = fund
     ? panel("FUND FACTS", kv([["Category", esc(rec.fund?.category || rec.fund?.overview?.categoryName || "—")], ["Family", esc(rec.fund?.family || "—")],
-      ["Expense ratio", isNum(rec.val?.expense_ratio) ? fPct(rec.val.expense_ratio, 2, false) : "—"], ["Assets", fBig(rec.val?.aum)], ["Yield", divY(rec.val?.fund_yield ?? rec.div?.yield)],
+      ["Expense ratio", isNum(rec.val?.expense_ratio) ? fPct(rec.val.expense_ratio, 2, false) : "—"], ["Assets", fBig(rec.val?.aum)], ["Yield", isNum(rec.val?.fund_yield) ? divY(rec.val.fund_yield) : recYield(rec)],
       ["YTD (fund)", frac(rec.fund?.ytd)], ["3Y avg return", frac(rec.fund?.r3y)], ["5Y avg return", frac(rec.fund?.r5y)]]) +
       (rec.fund?.top?.length ? `<div class="section-lbl">TOP HOLDINGS</div><div class="recbars">${rec.fund.top.slice(0, 10).map((h) => fundRow(`${h[0]} ${h[1] || ""}`, h[2] || 0)).join("")}</div>` : ""))
     : panel("ANALYST SNAPSHOT", consensusHTML(a, rec.quote?.p) + (acts.length ? `<div class="section-lbl">LATEST RATING ACTIONS</div><table class="t compact">${acts.map((x) => `<tr><td>${fDate(x.d, { month: "short", day: "numeric" })}</td><td style="text-align:left">${BANKS.test(x.firm || "") ? "<b>" + esc(x.firm) + "</b>" : esc(x.firm)}</td><td class="${ACT[x.act]?.[1] || ""}">${esc(x.to || "")}</td><td>${x.pt ? f2(x.pt, 0) : ""}</td></tr>`).join("")}</table><a href="#/${r.key}/ANR" class="more">All firms →</a>` : ""), { meta: a.n ? `${a.n} analysts` : "" });
@@ -550,7 +550,7 @@ async function DVD(body, r, rec) {
   const full = ann.filter((x) => x[0] < new Date().getFullYear());
   const g = full.length >= 2 && full[0][1] > 0 ? (Math.pow(full[full.length - 1][1] / full[0][1], 1 / (full.length - 1)) - 1) * 100 : null;
   body.innerHTML = `<div class="grid">
-      ${panel("DIVIDEND SUMMARY", kv([["Annual rate", f2(d.rate)], ["Trailing 12-month paid", f2(d.trailing)], ["Yield", divY(d.yield)], ["5-year average yield", isNum(d.avg5y) ? fPct(d.avg5y, 2, false) : "—"],
+      ${panel("DIVIDEND SUMMARY", kv([["Annual rate", f2(d.rate)], ["Trailing 12-month paid", f2(d.trailing)], ["Yield", recYield(rec)], ["5-year average yield", isNum(d.avg5y) ? fPct(d.avg5y, 2, false) : "—"],
         ["Payout ratio", frac(d.payout)], ["Ex-dividend date", fDate(d.ex || rec.ee?.next?.ex_div)], ["Payment date", fDate(rec.ee?.next?.div_pay)], ["Dividend growth (CAGR)", g !== null ? fPct(g, 1) : "—"], ["Payments in 5 years", d.hist.length]]))}
       <div class="panel span2"><div class="ph"><span>DIVIDENDS PER SHARE BY YEAR</span><span class="meta">current year is partial</span></div><div class="pbody"><div class="chartwrap" style="height:280px"><canvas id="dvdChart"></canvas></div></div></div></div>
     ${panel("PAYMENT HISTORY", `<div class="scroll-y" style="max-height:360px"><table class="t"><thead><tr><th>Ex-date</th><th>Amount</th><th>Change</th></tr></thead><tbody>${[...d.hist].reverse().map((x, i, arr) => `<tr><td>${fDate(x[0])}</td><td>${x[1].toFixed(4)}</td><td>${arr[i + 1] ? pctC((x[1] / arr[i + 1][1] - 1) * 100, 1) : ""}</td></tr>`).join("")}</tbody></table></div>` +

@@ -399,8 +399,11 @@ def deep_one(s: str, meta: dict, cik: int | None, rf: float | None) -> None:
     dv = hist["Dividends"] if "Dividends" in hist else None
     if dv is not None and (dv > 0).any():
         dv = dv[dv > 0]
+        rate = num(info, "dividendRate")
+        tyf = num(info, "trailingAnnualDividendYield")  # always a fraction
+        ypct = (rate / p * 100) if rate and p else (tyf * 100 if tyf is not None else None)
         new["div"] = {
-            "rate": num(info, "dividendRate"), "yield": num(info, "dividendYield"), "payout": num(info, "payoutRatio"),
+            "rate": rate, "yield": num(info, "dividendYield"), "ypct": ypct, "payout": num(info, "payoutRatio"),
             "ex": clean(datetime.fromtimestamp(info["exDividendDate"], timezone.utc).date()) if info.get("exDividendDate") else None,
             "avg5y": num(info, "fiveYearAvgDividendYield"), "trailing": num(info, "trailingAnnualDividendRate"),
             "hist": [[d.strftime("%Y-%m-%d"), round(float(v), 6)] for d, v in dv.items()],
@@ -649,6 +652,15 @@ YAHOO_TO_GICS = {"Technology": "Information Technology", "Healthcare": "Health C
                  "Consumer Cyclical": "Consumer Discretionary", "Consumer Defensive": "Consumer Staples", "Basic Materials": "Materials"}
 
 
+def div_pct(r: dict):
+    d = r.get("div") or {}
+    if d.get("ypct") is not None:
+        p = (r.get("quote") or {}).get("p")
+        return (d["rate"] / p * 100) if d.get("rate") and p else d["ypct"]
+    y = d.get("yield")
+    return None if y is None else (y * 100 if y < 0.2 else y)
+
+
 def gics(r: dict, m: dict) -> str | None:
     sec = m.get("sec") or r.get("sector")
     return YAHOO_TO_GICS.get(sec, sec)
@@ -666,7 +678,7 @@ def build_index(members: dict) -> None:
         nx = ((r.get("ee") or {}).get("next") or {})
         rows[s] = [r.get("name"), r.get("type"), gics(r, m), m.get("ind") or r.get("industry"),
                    q.get("p"), q.get("chp"), q.get("mc"), v.get("trailing_pe"), v.get("forward_pe"), v.get("ev_ebitda"),
-                   v.get("price_to_sales"), v.get("profit_margin"), v.get("revenue_growth"), (r.get("div") or {}).get("yield"),
+                   v.get("price_to_sales"), v.get("profit_margin"), v.get("revenue_growth"), div_pct(r),
                    t.get("ret_1m"), t.get("ytd"), t.get("ret_1y"), sg.get("verdict"), sg.get("score"), an.get("key"),
                    an.get("mean"), an.get("upside"), nx.get("date"), q.get("v"), t.get("rsi14"), (r.get("perf") or {}).get("r5y"),
                    q.get("beta") or (r.get("perf") or {}).get("beta5y"), m.get("idx") or [], q.get("asof"), r.get("gen_deep")]
