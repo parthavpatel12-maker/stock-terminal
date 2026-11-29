@@ -297,7 +297,8 @@ BALANCE = [("Total Assets", "Total assets"), ("Current Assets", "Current assets"
            ("Total Liabilities Net Minority Interest", "Total liabilities"), ("Current Liabilities", "Current liabilities"),
            ("Long Term Debt", "Long-term debt"), ("Total Debt", "Total debt"), ("Net Debt", "Net debt"),
            ("Stockholders Equity", "Shareholders' equity"), ("Retained Earnings", "Retained earnings"),
-           ("Working Capital", "Working capital"), ("Ordinary Shares Number", "Shares outstanding")]
+           ("Working Capital", "Working capital"), ("Ordinary Shares Number", "Shares outstanding"),
+           ("Minority Interest", "Minority interest"), ("Preferred Stock", "Preferred stock")]
 CASH = [("Operating Cash Flow", "Operating cash flow"), ("Capital Expenditure", "Capital expenditure"),
         ("Free Cash Flow", "Free cash flow"), ("Depreciation And Amortization", "D&A"),
         ("Stock Based Compensation", "Stock-based comp"), ("Investing Cash Flow", "Investing cash flow"),
@@ -828,11 +829,12 @@ def main() -> int:
         log(f"search index failed: {e}")
         traceback.print_exc()
 
-    rf = None
+    rf = rf10 = None
     try:
         y = sources.build_yields()
         write_json(DATA / "yields.json", y)
         rf = next((p["yield"] for p in y["latest"]["points"] if abs(p["years"] - 0.25) < 1e-3), None)
+        rf10 = next((p["yield"] for p in y["latest"]["points"] if abs(p["years"] - 10) < 1e-3), None)
         log(f"yields: ok ({y['latest']['date']})")
     except Exception as e:
         log(f"yields failed: {e}")
@@ -875,6 +877,12 @@ def main() -> int:
         traceback.print_exc()
     write_json(STATE_PATH, state)
     build_index(members)
+    try:  # Strategies: value engine (pure computation over stored statements)
+        from value_engine import run_value
+        run_value(DATA, rf10 / 100 if rf10 else None, log)  # Treasury yields are in percent
+    except Exception as e:
+        log(f"value engine failed: {e}")
+        traceback.print_exc()
     log("done")
     return 0
 

@@ -176,8 +176,8 @@ async function evidence(el) {
 
 // ============================================================ VALUE
 async function value(el) {
-  const v = await getJSON("strat/value/latest/value.json");
-  if (!v?.companies) { el.innerHTML = panel("BUSINESS QUALITY & VALUATION", empty("The value engine (strategy 3) is being built next. It will be a source-linked bear/base/bull FCFF DCF, an enterprise-to-equity bridge, a reverse DCF and Buffett–Munger quality checks.")); return; }
+  const v = await getJSON("value.json");
+  if (!v?.rows) { el.innerHTML = panel("BUSINESS QUALITY & VALUATION", empty("The value engine runs at the end of each hourly data job. The first results appear after the next run.")); return; }
   const { renderValue } = await import("./value.js");
   renderValue(el, v);
 }

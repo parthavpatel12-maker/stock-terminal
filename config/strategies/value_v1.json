@@ -1,0 +1,64 @@
+{
+  "id": "VALUE",
+  "version": "1.0.0",
+  "frozen": "2026-11-29",
+  "purpose": "Business quality and intrinsic-value ranges for long-term (Buffett/Munger-style) research. It does not predict short-term price moves and has no win-rate claim.",
+  "model": {
+    "type": "FCFF discounted cash flow, 10 explicit years plus Gordon terminal value, end-of-year discounting",
+    "revenue_path": "Years 1-5 grow at g0; years 6-10 fade linearly from g0 to terminal growth gT",
+    "cash_flow": "FCFF_t = revenue_t x FCFF margin (held constant per scenario)",
+    "historical_fcff": "Cash from operations + interest expense x (1 - tax rate) - capital expenditure, per fiscal year",
+    "terminal_value": "FCFF_10 x (1 + gT) / (WACC - gT)",
+    "bridge": "Equity value = enterprise value + cash and short-term investments - total debt (Yahoo's total debt includes finance/operating lease liabilities when reported) - minority interest - preferred stock",
+    "per_share": "Equity value / current shares outstanding"
+  },
+  "assumptions": {
+    "equity_risk_premium": 0.05,
+    "risk_free": "U.S. Treasury 10-year par yield (latest daily curve)",
+    "beta_clamp": [0.5, 2.0],
+    "beta_default": 1.0,
+    "tax_rate_clamp": [0.12, 0.30],
+    "tax_rate_default": 0.21,
+    "cost_of_debt": "interest expense / total debt, clamped to [risk-free, risk-free + 6%]; risk-free + 1.5% when no usable data",
+    "growth_clamp": [-0.05, 0.15],
+    "min_fiscal_years": 3,
+    "min_wacc_minus_terminal": 0.03
+  },
+  "scenarios": {
+    "bear": {"growth_delta": -0.04, "growth_floor": -0.08, "margin_mult": 0.80, "terminal_growth": 0.020, "wacc_delta": 0.010},
+    "base": {"growth_delta": 0.0, "margin_mult": 1.00, "terminal_growth": 0.025, "wacc_delta": 0.0},
+    "bull": {"growth_delta": 0.03, "growth_cap": 0.20, "margin_mult": 1.15, "terminal_growth": 0.030, "wacc_delta": -0.005},
+    "terminal_growth_cap": "never above the 10-year risk-free yield"
+  },
+  "base_inputs": {
+    "g0": "compound annual revenue growth over the fiscal years available (up to 4 intervals), clamped",
+    "fcff_margin": "median historical FCFF margin over fiscal years"
+  },
+  "quality_checks": [
+    {"id": "roic", "rule": "median return on invested capital >= 12% (NOPAT / (equity + debt - cash))"},
+    {"id": "fcf_positive", "rule": "free cash flow positive in every reported fiscal year"},
+    {"id": "fcf_conversion", "rule": "median free cash flow / net income >= 80%"},
+    {"id": "margin_stability", "rule": "standard deviation of gross margin <= 5 percentage points"},
+    {"id": "leverage", "rule": "net debt / EBITDA <= 2.0 (net cash passes)"},
+    {"id": "interest_cover", "rule": "operating income / interest expense >= 8 (no interest passes)"},
+    {"id": "dilution", "rule": "share count grows <= 1% a year"},
+    {"id": "growth", "rule": "revenue grew over the period"},
+    {"id": "sbc", "rule": "stock-based compensation <= 5% of revenue"}
+  ],
+  "routing": {
+    "specialized": "Banks, insurers, capital-markets and lending firms, mortgage finance and REITs: cash flow to the firm is not meaningful because debt and deposits are operating items. They are labelled 'Specialized valuation required' (for example, a residual-income or dividend-discount model on book value and return on equity, or price-to-FFO for REITs) and are not given a DCF value.",
+    "fcff_ok_financials": ["Financial Data & Stock Exchanges", "Financial Exchanges & Data", "Transaction & Payment Processing Services", "Insurance Brokers"]
+  },
+  "statuses": {
+    "OK": "All inputs present; ranges computed",
+    "SPECIALIZED_VALUATION_REQUIRED": "Business model not suited to FCFF DCF",
+    "INSUFFICIENT_DATA": "Fewer than 3 fiscal years of revenue, operating cash flow and capex, or missing shares or price",
+    "NEGATIVE_FCFF": "Median historical FCFF margin is not positive; a cash-flow DCF would be meaningless (value is not shown)",
+    "STALE": "Financial statements older than 15 months"
+  },
+  "caveats": [
+    "Intrinsic value is a range driven by assumptions. Small changes in WACC or terminal growth move it a lot (see the sensitivity table).",
+    "Inputs come from Yahoo Finance's standardized statements, not the original filings; each input links to the company's SEC filings for verification.",
+    "Historical margins and growth do not guarantee future ones. Cyclical companies at peak earnings will look cheap."
+  ]
+}

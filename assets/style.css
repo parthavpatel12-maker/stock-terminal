@@ -287,3 +287,10 @@ ol.answers li { margin-bottom: 6px; }
 table.t tr.hl td { background: rgba(255, 159, 26, .08); }
 table.t tr.hl td:first-child { color: var(--amber); font-weight: 700; }
 .scroll-x table.t td[style*="text-align:left"] { white-space: normal; min-width: 160px; }
+.vrange { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 8px; max-width: 560px; }
+.vrange > div { border: 1px solid var(--line2); padding: 6px 8px; display: flex; flex-direction: column; }
+.vrange > div.base { border-color: var(--amber); }
+.vrange small { color: var(--dim); letter-spacing: .06em; font-size: 10px; }
+.vrange b { font-size: 20px; color: #fff; }
+.vrange span { font-size: 11px; }
+table.sens td { text-align: center; }
