@@ -51,9 +51,27 @@ def membership(refresh=False) -> dict:
     for _, r in cur_t.iterrows():
         s = str(r["Symbol"]).strip().replace(".", "-")
         current[s] = {"name": r.get("Security"), "sector": r.get("GICS Sector"), "industry": r.get("GICS Sub-Industry")}
-    ch_t = next(t for t in tables if isinstance(t.columns, pd.MultiIndex) and any("Added" in str(c) for c in t.columns.get_level_values(0)))
-    ch_t.columns = [" ".join(str(x) for x in c if "Unnamed" not in str(x)).strip() for c in ch_t.columns]
-    dcol = next(c for c in ch_t.columns if c.lower().startswith("date") or "effective" in c.lower())
+    # the dated change log lives in its own article since 2026
+    hist_html = _get("https://en.wikipedia.org/wiki/Historical_components_of_the_S%26P_500").decode("utf-8", "ignore")
+    cand = pd.read_html(io.StringIO(hist_html)) + tables
+
+    def flat(t):
+        t = t.copy()
+        if isinstance(t.columns, pd.MultiIndex):
+            t.columns = [" ".join(str(x) for x in c if "Unnamed" not in str(x)).strip() for c in t.columns]
+        else:
+            t.columns = [str(c) for c in t.columns]
+        return t
+    ch_t = None
+    for t in cand:
+        t = flat(t)
+        cols = t.columns
+        if any(c.startswith("Added") for c in cols) and any(c.startswith("Removed") for c in cols) and any("date" in c.lower() for c in cols):
+            ch_t = t
+            break
+    if ch_t is None:
+        raise RuntimeError("S&P 500 change log table not found")
+    dcol = next(c for c in ch_t.columns if "date" in c.lower())
     acol = next(c for c in ch_t.columns if c.startswith("Added") and ("Ticker" in c or "Symbol" in c))
     rcol = next(c for c in ch_t.columns if c.startswith("Removed") and ("Ticker" in c or "Symbol" in c))
     rname = next((c for c in ch_t.columns if c.startswith("Removed") and "Security" in c), None)
