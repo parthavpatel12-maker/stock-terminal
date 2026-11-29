@@ -27,10 +27,28 @@ import strat_live as L  # noqa: E402
     ("Acme raises $500 million in debt offering", None, "unspecified"),
     ("Acme raises Q4 revenue guidance", "RAISE", "quarter"),
     ("Acme raises full-year sales outlook but cuts margin forecast", "MIXED", "full-year"),
+    ("Textron raises full-year profit forecast as aircraft deliveries climb", "RAISE", "full-year"),
+    ("Cintas stock: Company raises fiscal 2027 revenue guidance", "RAISE", "full-year"),
 ])
 def test_classify(title, kind, scope):
     c = L.classify_headline(title)
     assert c["kind"] == kind and c["scope"] == scope
+
+
+@pytest.mark.parametrize("title", [
+    "Goldman Sachs Lifts December 2026 Brent Price Forecast to $90/bbl",   # real false positive from the first live run
+    "Morgan Stanley raises FrontView REIT price target to $21",
+    "JPMorgan raises S&P 500 target for 2027",
+    "Citi lifts gold price forecast for 2026",
+])
+def test_third_party_forecasts_flagged(title):
+    assert L.classify_headline(title)["third_party"]
+
+
+def test_own_guidance_not_flagged_third_party():
+    for t in ("Constellation Energy Raises Full-Year Earnings Guidance", "Acme raises outlook for fiscal 2026",
+              "Acme raises forecast for full-year sales"):
+        assert not L.classify_headline(t)["third_party"], t
 
 
 def test_classify_flags_analyst_items_and_basis():
@@ -121,3 +139,24 @@ def test_ebsc_beat_and_miss(tmp_path):
     assert ev["AAA"]["unrealized"] == pytest.approx(106 * 0.999 / (103 * 1.001) - 1)
     assert ev["AAA"]["surprise_px"] == pytest.approx(0.2)
     assert ev["BBB"]["state"] == "NO_SIGNAL"
+
+
+def test_extractor_revision_appends_correction_not_rewrite(tmp_path):
+    def stock(days):
+        return np.full(len(days), 100.0)
+    days, B, members = _setup(tmp_path, stock, None)
+    members["GS"] = {"n": "Goldman Sachs", "sec": "Financials", "idx": ["SPX"]}
+    B["GS"] = B["BBB"]; B["XLF"] = B["XLK"]
+    title = "Goldman Sachs Lifts December 2026 Brent Price Forecast to $90/bbl"
+    pub = pd.Timestamp(f"{days[-1].date()} 20:00", tz="America/New_York")
+    old_cls = {"kind": "RAISE", "scope": "full-year", "basis": "unspecified", "metrics": [], "third_party": False}  # v1.0.0 output
+    eid = f"GRC|GS|{pub.date()}|RAISE"
+    st = {"events": {eid: {"id": eid, "strategy": "GRC", "ticker": "GS", "published": pub.isoformat(), "first_seen": pub.isoformat(),
+                           "state": "WATCH", "headline": {**old_cls, "headline": title, "ticker": "GS"}}}}
+    (tmp_path / "strat_live_state.json").write_text(json.dumps(st))
+    led = tmp_path / "ledger"
+    out = L.run_live(members, B, tmp_path, led, lambda *a: None, google_news=lambda q, n: [])
+    e = [x for x in out["events"] if x["id"] == eid][0]
+    assert e["state"] == "NO_SIGNAL" and e["note"].startswith("Reclassified by extractor")
+    assert e["corrections"][0]["changed"]["third_party"] == [False, True]
+    assert (led / "alerts" / "grc_v1.jsonl").read_text().count("\n") == 1   # appended, nothing rewritten

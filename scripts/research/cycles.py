@@ -49,7 +49,7 @@ def flags(idx: pd.DatetimeIndex) -> pd.DataFrame:
     if idx[0].day > 7:                             # partial first month: its opening days are not "first of month"
         first_rank = np.where(s.values == s.values[0], 99, first_rank)
     d["TOM"] = last_of_month | (first_rank < 3)
-    d["MONDAY"] = idx.dayofweek == 0
+    d["MONDAY"] = idx.day_of_week == 0
     nxt = pd.Series(idx, index=idx).shift(-1)
     gap = (nxt - pd.Series(idx, index=idx)).dt.days
     wd_gap = np.array([np.busday_count(a.date(), b.date()) if pd.notna(b) else 1 for a, b in zip(idx, nxt)])

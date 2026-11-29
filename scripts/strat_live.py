@@ -125,7 +125,10 @@ def classify_headline(title: str) -> dict:
     t = unicodedata.normalize("NFKC", title or "")
     kinds = [k for k, rx in RX.items() if rx.search(t)]
     kind = "MIXED" if len(kinds) > 1 else (kinds[0] if kinds else None)
-    analyst = bool(re.search(r"\b(?:analysts?|upgrade[sd]?|downgrade[sd]?|price target)\b", t, re.I))
+    analyst = bool(re.search(r"\b(?:analysts?|upgrade[sd]?|downgrade[sd]?|price targets?|price forecasts?|ratings?)\b", t, re.I))
+    # forecasts about markets/commodities/economy (often issued by banks) are not the company's own guidance
+    analyst = analyst or bool(re.search(r"\b(?:brent|wti|crude|oil price|gold price|copper|S&P 500 (?:target|forecast)|GDP|inflation|rate[- ]cut|Fed|"
+                                        r"(?:forecast|target|outlook) (?:for|on) (?!(?:its|the company|full|fiscal|annual|20\d\d)\b))", t, re.I))
     if kind and NOT_GUIDANCE.search(t) and not re.search(GUIDE, t, re.I):
         kind = None
     scope = "full-year" if FULLYEAR.search(t) else ("quarter" if QUARTER.search(t) else "unspecified")
@@ -290,16 +293,23 @@ def run_live(members: dict, bars: dict, data_dir: Path, ledger_dir: Path | None,
             if s not in bars or s not in members:
                 continue
             h = ev["headline"]
+            c = classify_headline(h["headline"])
+            changed = {k: [h.get(k), c[k]] for k in ("kind", "scope", "basis", "third_party") if h.get(k) != c[k]}
+            if changed:  # extractor revised: keep the original classification on record, append a correction
+                ev.setdefault("corrections", []).append({"at": _utc_now(), "extractor": gcfg["version"], "changed": changed})
+                h = ev["headline"] = {**h, **c}
             t = pd.Timestamp(ev["published"]).tz_convert("America/New_York")
             px, etf = _norm_px(bars[s]), bench_for(s)
             rec = {**ev, "name": members[s].get("n"), "sector": members[s].get("sec"), "bench": etf, "source": f"{h.get('outlet') or 'press release'} via Google News",
                    "config_version": gcfg["version"], "config_sha256_16": hashes["GRC"], "probability": None,
                    "probability_note": "Unmeasured: forward-only ledger, no historical test is possible"}
             ok = h["kind"] == "RAISE" and h["scope"] == "full-year" and not h["third_party"]
-            why = ("Guidance lowered" if h["kind"] == "LOWER" else "Guidance reaffirmed, not raised" if h["kind"] == "REAFFIRM"
-                   else "Mixed raise/cut headline" if h["kind"] == "MIXED" else "Not a full-year guidance raise" if h["scope"] != "full-year"
-                   else "Third-party (analyst) item, not company guidance")
+            why = ("Third-party forecast or analyst item, not company guidance" if h["third_party"] else "Guidance lowered" if h["kind"] == "LOWER"
+                   else "Guidance reaffirmed, not raised" if h["kind"] == "REAFFIRM" else "Mixed raise/cut headline" if h["kind"] == "MIXED"
+                   else "Not a full-year guidance raise")
             stt, note = advance(rec, ev, t, ok, why, px, _norm_px(bars[etf]), cal, now, gcfg["hold_sessions_cost_bps"][1] / 1e4, gcfg["hold_sessions_cost_bps"][0])
+            if changed:
+                note = f"Reclassified by extractor v{gcfg['version']} ({', '.join(f'{k}: {a} -> {b}' for k, (a, b) in changed.items())}). " + note
             record(eid, rec, stt, note)
 
     cutoff = (now - timedelta(days=45)).isoformat()
