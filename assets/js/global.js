@@ -62,7 +62,13 @@ async function snapshot(el, meta, groups) {
   const gs = groups || ["Indices", "Rates", "Metals", "Energy", "FX", "Crypto"];
   const fmt = (x) => (x.group === "Rates" ? f2(x.p, 3) + "%" : x.p < 10 ? f2(x.p, 4) : f2(x.p));
   el.innerHTML = `<div class="snap-grid">${gs.map((g) => `<div><div class="section-lbl">${g.toUpperCase()}</div><table class="t compact">
-    <thead><tr><th>Name</th><th>Last</th><th>Day</th><th>1M</th><th>YTD</th><th></th></tr></thead><tbody>${a.items.filter((x) => x.group === g).map((x) => `<tr data-k="${x.id}" class="clickrow"><td>${esc(x.label.replace(/ \(.*\)$/, ""))}</td><td>${fmt(x)}</td><td>${pctC(x.chp)}</td><td>${pctC(x.r1m, 1)}</td><td>${pctC(x.ytd, 1)}</td><td style="width:70px">${sparkSVG(x.spark || [], { w: 70, h: 18 })}</td></tr>`).join("")}</tbody></table></div>`).join("")}</div>`;
+    <thead><tr><th>Name</th><th>Last</th><th>Day</th><th>1M</th><th>YTD</th><th></th></tr></thead><tbody>${a.items.filter((x) => x.group === g).map((x) => {
+      // yields: changes in basis points (1 bp = 0.01 percentage point), the market convention
+      const bp = (v) => (isNum(v) ? `<span class="${cls(v)}">${v > 0 ? "+" : ""}${Math.round(v)} bp</span>` : "—");
+      const m1 = x.spark?.length > 22 ? (x.p - x.spark[x.spark.length - 22]) * 100 : null;
+      const cells = g === "Rates" ? `<td>${bp(isNum(x.ch) ? x.ch * 100 : null)}</td><td>${bp(m1)}</td><td>—</td>` : `<td>${pctC(x.chp)}</td><td>${pctC(x.r1m, 1)}</td><td>${pctC(x.ytd, 1)}</td>`;
+      return `<tr data-k="${x.id}" class="clickrow"><td>${esc(x.label.replace(/ \(.*\)$/, ""))}</td><td>${fmt(x)}</td>${cells}<td style="width:70px">${sparkSVG(x.spark || [], { w: 70, h: 18 })}</td></tr>`;
+    }).join("")}</tbody></table></div>`).join("")}</div>`;
   el.querySelectorAll("tr[data-k]").forEach((tr) => tr.addEventListener("click", () => (location.hash = "#/" + tr.dataset.k)));
 }
 
