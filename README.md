@@ -12,7 +12,7 @@ Running it costs **$0**: no servers, no paid APIs, just GitHub Pages and Actions
 |---|---|
 | **DES** | Overview: live quote and chart, signal verdict with full rule breakdown, key stats and valuation, analyst snapshot, executives, events, 1W–5Y returns, news |
 | **GP** | Live chart (5Y weekly by default) plus a 5-year price or % vs S&P 500 chart, risk stats (CAGR, volatility, Sharpe, max drawdown, beta), calendar-year returns, monthly OHLC (HP) |
-| **FA** | **Official SEC 10-K figures** (up to 6 fiscal years: income, cash flow, balance sheet, margins, growth, CAGR), Yahoo annual and quarterly statements, revenue/NI/FCF chart, **DCF calculator** with sensitivity table |
+| **FA** | Income statement, balance sheet and cash flow (**TTM + 4 fiscal years**, or 6 quarters) with margins and growth, revenue/NI/FCF chart, **DCF calculator** with sensitivity table, one-click links to the official 10-K/10-Q on SEC EDGAR. The pipeline can also parse SEC XBRL (up to 6 years), but SEC currently blocks GitHub's servers, so that view only appears if access returns. |
 | **ANR** | Consensus, price targets, **each Wall Street firm's latest rating and target** (Goldman, Morgan Stanley, JPMorgan, BofA and others highlighted), 90-day upgrade/downgrade momentum, full history |
 | **EE** | Next earnings date, EPS and revenue consensus, surprise history chart, estimate trend and revisions |
 | **HDS** | Institutional and fund holders, insider transactions (Form 4), short interest |
@@ -26,7 +26,7 @@ Running it costs **$0**: no servers, no paid APIs, just GitHub Pages and Actions
 | **WEI** | World indices, futures, bonds, FX, crypto · S&P 500 breadth (advancers, % above 50/200-day) · sector performance |
 | **TOP** | Top news by topic: markets, Fed, economy, earnings, tech/AI, commodities, FX, crypto, M&A |
 | **MOST** | Gainers, losers, most active |
-| **ECO** | 23 macro indicators from FRED (CPI, core PCE, payrolls, unemployment, GDP, claims, VIX, HY spreads, dollar, Fed balance sheet, M2…) plus an economic calendar |
+| **ECO** | Macro dashboard: CPI, core CPI, unemployment, payrolls (BLS), 2Y/10Y yields and spread (Treasury), VIX, dollar, oil, plus FRED series (core PCE, GDP, claims, credit spreads, Fed balance sheet, M2) whenever FRED is reachable; economic calendar |
 | **EARN** | Earnings calendar with consensus EPS and beat record |
 | **GC** | Treasury yield curve (now, 1M ago, 1Y ago) and 10Y−2Y / 10Y−3M spreads |
 | **FX** | Gold, silver, platinum, copper, oil, forex cross rates, currency heat map, gold/silver ratio |
@@ -44,19 +44,19 @@ GitHub Actions, hourly (free) ─► scripts/run.py
    FAST   : daily bars for all ~650 tickers → price, change, technicals, signals
    OPTIONS: most-active chains refresh hourly while the market is open
    DEEP   : rolling, time-budgeted refresh of the stalest tickers (each ≤ ~20h old):
-            5Y history, Yahoo statements, SEC 10-K XBRL, analyst actions by firm, estimates,
+            5Y history, Yahoo statements (+SEC XBRL when reachable), analyst actions by firm, estimates,
             holders, insiders, dividends, ETF holdings, news, options
-   MARKET : Treasury curve, FRED macro, Google News topics, breadth/sectors, earnings calendar
+   MARKET : Treasury curve, macro (BLS/Treasury/Yahoo; FRED when reachable), Google News topics, breadth/sectors, earnings calendar
    data/ persists between runs (actions/cache) → deployed with the site to GitHub Pages
 
 Browser ─► index.html + assets/js/* (ES modules) ─► data/*.json + TradingView live widgets
 ```
 
-Coverage: S&P 500 + Nasdaq-100 + ~60 ETFs + [`watchlist.txt`](watchlist.txt). Any other ticker still gets live TradingView panels. Name search covers every SEC-registered company.
+Coverage: S&P 500 + Nasdaq-100 + ~60 ETFs + [`watchlist.txt`](watchlist.txt). Any other ticker still gets live TradingView panels. Name search covers about 13,000 U.S.-listed stocks and ETFs.
 
 ## Data sources
 
-TradingView widgets (live) · Yahoo Finance via [yfinance](https://github.com/ranaroussi/yfinance) · SEC EDGAR XBRL company facts · U.S. Treasury · FRED (St. Louis Fed) · Google News RSS · optional Finnhub (your own free key, kept in your browser).
+TradingView widgets (live; some exchanges are 15-minute delayed on the free widgets) · Yahoo Finance via [yfinance](https://github.com/ranaroussi/yfinance) · U.S. Treasury · BLS · FRED (when reachable) · Nasdaq Trader symbol directory · Google News RSS · SEC EDGAR (filing links) · optional Finnhub (your own free key, kept in your browser).
 
 ## Disclaimer
 

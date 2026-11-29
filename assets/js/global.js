@@ -289,7 +289,7 @@ async function MY(el) {
 // ======================================================= HELP
 async function HELP(el) {
   const sec = [["DES", "Description: overview, signal verdict, key stats, analyst snapshot, executives, events, news"], ["GP", "Graph price: live chart plus a 5-year price and total-return chart vs the S&P 500, risk statistics, calendar-year returns and monthly prices (HP)"],
-    ["FA", "Financial analysis: SEC 10-K figures as filed (up to 6 years), Yahoo annual and quarterly statements, revenue/profit/FCF chart, DCF calculator"], ["ANR", "Analyst recommendations: consensus, price targets, each Wall Street firm's latest rating and target (major banks highlighted), full history"],
+    ["FA", "Financial analysis: income statement, balance sheet and cash flow (TTM plus 4 fiscal years, or 6 quarters), margins and growth, revenue/profit/FCF chart, DCF calculator, links to the official 10-K/10-Q on SEC EDGAR"], ["ANR", "Analyst recommendations: consensus, price targets, each Wall Street firm's latest rating and target (major banks highlighted), full history"],
     ["EE", "Earnings estimates: next report date, EPS and revenue consensus, surprise history, estimate trend and revisions"], ["HDS", "Holders: institutions, mutual funds, insider transactions (Form 4), short interest"],
     ["DVD", "Dividends: yield, payout, growth, 5-year payment history, splits"], ["RV", "Relative valuation: peers in the same industry ranked on valuation, profitability, growth, momentum and Street upside"],
     ["OMON", "Options monitor: full chain, expected move by expiry, volatility smile, put/call ratios, max pain"], ["CN", "Company news: 50 latest headlines plus a live feed"]];
@@ -310,8 +310,8 @@ WEI · TOP · ECO · GC · EQS · PORT → market-wide functions</pre>
       <li><b>Live prices, charts, gauges, heatmaps:</b> TradingView widgets, streaming in the browser</li>
       <li><b>Hourly for ~600 securities</b> (S&amp;P 500, Nasdaq-100, major ETFs, <a href="${REPO}/blob/main/watchlist.txt" target="_blank" rel="noopener">your watchlist</a>): last price, technicals and signals via Yahoo Finance (yfinance)</li>
       <li><b>Refreshed at least daily:</b> analyst ratings and targets by firm, estimates, holders, insiders, dividends, statements, options chains (the most active names refresh hourly while the market is open)</li>
-      <li><b>Official filings:</b> SEC EDGAR 10-K XBRL company facts</li>
-      <li><b>Economy:</b> FRED (St. Louis Fed) · <b>Yields:</b> U.S. Treasury · <b>Headlines:</b> Google News RSS</li>
-      <li><b>Search:</b> every SEC-registered ticker plus ETFs</li></ul>
+      <li><b>Official filings:</b> one click from FA to every 10-K and 10-Q on SEC EDGAR</li>
+      <li><b>Economy:</b> BLS (CPI, jobs, unemployment), U.S. Treasury, Yahoo Finance (VIX, dollar, oil); FRED when reachable · <b>Headlines:</b> Google News RSS</li>
+      <li><b>Search:</b> about 13,000 U.S.-listed stocks and ETFs (Nasdaq Trader symbol directory)</li></ul>
       <p class="small">Everything is free and runs on GitHub Actions and Pages. Hourly data shows its "as of" time. Live widgets may be delayed under exchange rules. <b>For research and education, not investment advice.</b></p>`)}</div>`;
 }
