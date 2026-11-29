@@ -38,17 +38,17 @@ async function WEI(el) {
     plotLineColorGrowing: "rgba(34,211,122,1)", plotLineColorFalling: "rgba(255,84,84,1)", gridLineColor: "rgba(255,255,255,0.04)", scaleFontColor: "rgba(139,139,148,1)",
     belowLineFillColorGrowing: "rgba(34,211,122,0.12)", belowLineFillColorFalling: "rgba(255,84,84,0.12)", belowLineFillColorGrowingBottom: "rgba(34,211,122,0)", belowLineFillColorFallingBottom: "rgba(255,84,84,0)", symbolActiveColor: "rgba(255,159,26,0.12)",
     tabs: [
-      { title: "Americas", symbols: [["FOREXCOM:SPXUSD", "S&P 500"], ["FOREXCOM:NSXUSD", "Nasdaq 100"], ["FOREXCOM:DJI", "Dow 30"], ["TVC:RUT", "Russell 2000"], ["TSX:TSX", "S&P/TSX"], ["BMFBOVESPA:IBOV", "Bovespa"]] },
-      { title: "Europe", symbols: [["XETR:DAX", "DAX"], ["FOREXCOM:UKXGBP", "FTSE 100"], ["EURONEXT:PX1", "CAC 40"], ["TVC:SX5E", "Euro Stoxx 50"], ["SIX:SMI", "SMI"]] },
-      { title: "Asia", symbols: [["TVC:NI225", "Nikkei 225"], ["TVC:HSI", "Hang Seng"], ["SSE:000001", "Shanghai"], ["NSE:NIFTY", "Nifty 50"], ["BSE:SENSEX", "Sensex"], ["ASX:XJO", "ASX 200"]] },
-      { title: "Futures", symbols: [["CME_MINI:ES1!", "S&P 500 E-mini"], ["CME_MINI:NQ1!", "Nasdaq E-mini"], ["COMEX:GC1!", "Gold"], ["COMEX:SI1!", "Silver"], ["NYMEX:CL1!", "WTI crude"], ["NYMEX:NG1!", "Nat gas"]] },
-      { title: "Bonds", symbols: [["TVC:US02Y", "US 2Y"], ["TVC:US10Y", "US 10Y"], ["TVC:US30Y", "US 30Y"], ["TVC:DE10Y", "Germany 10Y"], ["TVC:GB10Y", "UK 10Y"], ["TVC:JP10Y", "Japan 10Y"], ["TVC:IN10Y", "India 10Y"]] },
+      { title: "Americas", symbols: [["FOREXCOM:SPXUSD", "S&P 500"], ["FOREXCOM:NSXUSD", "Nasdaq 100"], ["FOREXCOM:DJI", "Dow 30"], ["OANDA:US2000USD", "Russell 2000"], ["TSX:TSX", "S&P/TSX"], ["BMFBOVESPA:IBOV", "Bovespa"]] },
+      { title: "Europe", symbols: [["XETR:DAX", "DAX"], ["FOREXCOM:UKXGBP", "FTSE 100"], ["EURONEXT:PX1", "CAC 40"], ["OANDA:EU50EUR", "Euro Stoxx 50"], ["SIX:SMI", "SMI"]] },
+      { title: "Asia", symbols: [["OANDA:JP225USD", "Nikkei 225"], ["OANDA:HK33HKD", "Hang Seng"], ["SSE:000001", "Shanghai"], ["BSE:SENSEX", "Sensex"], ["OANDA:AU200AUD", "ASX 200"]] },
+      { title: "Commodities", symbols: [["OANDA:XAUUSD", "Gold"], ["OANDA:XAGUSD", "Silver"], ["OANDA:XPTUSD", "Platinum"], ["OANDA:XCUUSD", "Copper"], ["OANDA:WTICOUSD", "WTI crude"], ["OANDA:BCOUSD", "Brent"], ["OANDA:NATGASUSD", "Nat gas"]] },
+      { title: "Rates", symbols: [["FRED:DGS3MO", "US 3M yield (daily)"], ["FRED:DGS2", "US 2Y yield (daily)"], ["FRED:DGS10", "US 10Y yield (daily)"], ["FRED:DGS30", "US 30Y yield (daily)"], ["FRED:T10Y2Y", "10Y−2Y spread (daily)"], ["OANDA:DE10YBEUR", "German Bund (price)"], ["OANDA:UK10YBGBP", "UK Gilt (price)"]] },
       { title: "FX", symbols: [["FX:EURUSD", "EUR/USD"], ["FX:GBPUSD", "GBP/USD"], ["FX:USDJPY", "USD/JPY"], ["FX:USDCHF", "USD/CHF"], ["FX:AUDUSD", "AUD/USD"], ["FX:USDCAD", "USD/CAD"], ["FX_IDC:USDINR", "USD/INR"]] },
       { title: "Crypto", symbols: [["BITSTAMP:BTCUSD", "Bitcoin"], ["BITSTAMP:ETHUSD", "Ethereum"], ["COINBASE:SOLUSD", "Solana"], ["BITSTAMP:XRPUSD", "XRP"]] },
     ].map((t) => ({ title: t.title, symbols: t.symbols.map(([s, d]) => ({ s, d })) })),
   });
   snapshot($("#snap"), $("#snapMeta"));
-  const cards = [["FOREXCOM:SPXUSD"], ["FOREXCOM:NSXUSD"], ["OANDA:XAUUSD"], ["TVC:US10Y"], ["CAPITALCOM:VIX"], ["CAPITALCOM:DXY"], ["OANDA:WTICOUSD"], ["BITSTAMP:BTCUSD"]];
+  const cards = [["FOREXCOM:SPXUSD"], ["FOREXCOM:NSXUSD"], ["OANDA:XAUUSD"], ["FRED:DGS10"], ["CAPITALCOM:VIX"], ["CAPITALCOM:DXY"], ["OANDA:WTICOUSD"], ["BITSTAMP:BTCUSD"]];
   $("#weiCards").innerHTML = cards.map((_, i) => `<div class="panel"><div class="tvbox mini-card" id="wc${i}"></div></div>`).join("");
   cards.forEach(([s], i) => tvMini(`wc${i}`, s));
   tv("w-ecal", "events", { width: "100%", height: "100%", importanceFilter: "0,1", countryFilter: "us,eu,gb,jp,cn,in" });
@@ -129,7 +129,7 @@ async function GC(el) {
       <div class="panel span2"><div class="ph"><span>CURVE SPREADS · 1 YEAR</span><span class="meta">below 0 = inverted</span></div><div class="pbody"><div class="chartwrap" style="height:280px"><canvas id="spreadChart"></canvas></div></div></div>
       <div class="panel"><div class="ph"><span>READING THE CURVE</span></div><div class="pbody small" id="ycRead"></div></div></div>
     <div class="grid g4" id="rateCards"></div>`;
-  const rc = ["TVC:US02Y", "TVC:US10Y", "TVC:US30Y", "CAPITALCOM:DXY"];
+  const rc = ["FRED:DGS2", "FRED:DGS10", "FRED:DGS30", "CAPITALCOM:DXY"];
   $("#rateCards").innerHTML = rc.map((_, i) => `<div class="panel"><div class="tvbox mini-card" id="rc${i}"></div></div>`).join("");
   rc.forEach((s, i) => tvMini(`rc${i}`, s));
   if (!y) { $("#ycTable").innerHTML = empty("Yield data appears after the first data run."); return; }

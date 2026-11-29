@@ -48,16 +48,16 @@ export const ALIASES = {
   SPX: ["FOREXCOM:SPXUSD", "index", "S&P 500 index", "SPY"], SP500: ["FOREXCOM:SPXUSD", "index", "S&P 500 index", "SPY"],
   NDX: ["FOREXCOM:NSXUSD", "index", "Nasdaq-100 index", "QQQ"], NASDAQ: ["FOREXCOM:NSXUSD", "index", "Nasdaq-100 index", "QQQ"],
   DOW: ["FOREXCOM:DJI", "index", "Dow Jones Industrial Average", "DIA"], DJI: ["FOREXCOM:DJI", "index", "Dow Jones Industrial Average", "DIA"],
-  RUT: ["TVC:RUT", "index", "Russell 2000", "IWM"], VIX: ["CAPITALCOM:VIX", "index", "CBOE Volatility index", "VXX"],
-  DXY: ["CAPITALCOM:DXY", "index", "U.S. dollar index"], NIFTY: ["NSE:NIFTY", "index", "Nifty 50", "INDA"],
-  SENSEX: ["BSE:SENSEX", "index", "BSE Sensex", "INDA"], NIKKEI: ["TVC:NI225", "index", "Nikkei 225", "EWJ"],
+  RUT: ["OANDA:US2000USD", "index", "Russell 2000", "IWM"], VIX: ["CAPITALCOM:VIX", "index", "CBOE Volatility index", "VXX"],
+  DXY: ["CAPITALCOM:DXY", "index", "U.S. dollar index"], NIFTY: ["", "index", "Nifty 50", "INDA"],
+  SENSEX: ["BSE:SENSEX", "index", "BSE Sensex", "INDA"], NIKKEI: ["OANDA:JP225USD", "index", "Nikkei 225", "EWJ"],
   DAX: ["XETR:DAX", "index", "DAX 40"], FTSE: ["FOREXCOM:UKXGBP", "index", "FTSE 100"],
-  US10Y: ["TVC:US10Y", "rate", "U.S. 10-year yield", "IEF"], US02Y: ["TVC:US02Y", "rate", "U.S. 2-year yield", "SHY"],
-  US30Y: ["TVC:US30Y", "rate", "U.S. 30-year yield", "TLT"],
-  US13W: ["TVC:US03MY", "rate", "U.S. 3-month T-bill yield", "SGOV"], US5Y: ["TVC:US05Y", "rate", "U.S. 5-year yield"],
-  CCMP: ["NASDAQ:IXIC", "index", "Nasdaq Composite", "QQQ"], CAC40: ["EURONEXT:PX1", "index", "CAC 40"], SX5E: ["TVC:SX5E", "index", "Euro Stoxx 50"],
-  AS51: ["ASX:XJO", "index", "S&P/ASX 200"], SPTSX: ["TSX:TSX", "index", "S&P/TSX Composite"], IBOV: ["BMFBOVESPA:IBOV", "index", "Bovespa", "EWZ"],
-  SHCOMP: ["SSE:000001", "index", "Shanghai Composite", "FXI"], HSI: ["TVC:HSI", "index", "Hang Seng", "FXI"], NIKKEI225: ["TVC:NI225", "index", "Nikkei 225", "EWJ"],
+  US10Y: ["FRED:DGS10", "rate", "U.S. 10-year yield", "IEF"], US02Y: ["FRED:DGS2", "rate", "U.S. 2-year yield", "SHY"],
+  US30Y: ["FRED:DGS30", "rate", "U.S. 30-year yield", "TLT"],
+  US13W: ["FRED:DGS3MO", "rate", "U.S. 3-month T-bill yield", "SGOV"], US5Y: ["FRED:DGS5", "rate", "U.S. 5-year yield"],
+  CCMP: ["", "index", "Nasdaq Composite", "QQQ"], CAC40: ["EURONEXT:PX1", "index", "CAC 40"], SX5E: ["OANDA:EU50EUR", "index", "Euro Stoxx 50"],
+  AS51: ["OANDA:AU200AUD", "index", "S&P/ASX 200"], SPTSX: ["TSX:TSX", "index", "S&P/TSX Composite"], IBOV: ["BMFBOVESPA:IBOV", "index", "Bovespa", "EWZ"],
+  SHCOMP: ["SSE:000001", "index", "Shanghai Composite", "FXI"], HSI: ["OANDA:HK33HKD", "index", "Hang Seng", "FXI"], NIKKEI225: ["OANDA:JP225USD", "index", "Nikkei 225", "EWJ"],
   PALLADIUMUSD: ["OANDA:XPDUSD", "metal", "Palladium spot"], USDCNY: ["FX_IDC:USDCNY", "fx", "USD/CNY"],
 };
 const CCY = ["USD", "EUR", "JPY", "GBP", "CHF", "AUD", "CAD", "NZD", "CNY", "CNH", "INR", "HKD", "SGD", "SEK", "NOK", "MXN", "ZAR", "TRY", "KRW", "BRL", "PLN", "DKK", "THB", "AED", "SAR"];
@@ -74,7 +74,7 @@ export function resolve(raw) {
     if (al) return { key: al[0], tv: s, yahoo: null, kind: al[1][1], label: al[1][2], etf: al[1][3] };
     if (/^[A-Z]{6}$/.test(tk) && CCY.includes(tk.slice(0, 3)) && CCY.includes(tk.slice(3))) return { key: s, tv: s, yahoo: null, kind: "fx", label: `${tk.slice(0, 3)}/${tk.slice(3)}` };
     if (/^(BITSTAMP|COINBASE|BINANCE|KRAKEN|BYBIT|OKX|CRYPTO)$/.test(ex)) return { key: s, tv: s, yahoo: null, kind: "crypto", label: tk };
-    if (/^(TVC|CAPITALCOM|INDEX|FOREXCOM|OANDA|CME|CME_MINI|COMEX|NYMEX|CBOT|ICEUS|EUREX|SP|DJ|FX|FX_IDC)$/.test(ex)) return { key: s, tv: s, yahoo: null, kind: "other", label: tk };
+    if (/^(FRED|TVC|CAPITALCOM|INDEX|FOREXCOM|OANDA|CME|CME_MINI|COMEX|NYMEX|CBOT|ICEUS|EUREX|SP|DJ|FX|FX_IDC)$/.test(ex)) return { key: s, tv: s, yahoo: null, kind: "other", label: tk };
     if (/^(NASDAQ|NYSE|AMEX|NYSEARCA|ARCA|BATS|CBOE|OTC)$/.test(ex)) return { key: tk.replace(/\./g, "-"), tv: s, yahoo: tk.replace(/\./g, "-"), kind: "equity", label: tk.replace(/\./g, "-") };
     return { key: s, tv: s, yahoo: null, kind: "intl", label: s };
   }

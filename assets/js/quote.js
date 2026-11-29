@@ -97,7 +97,9 @@ async function srcHourly(r, rec) {
   const a = id ? await getJSON(`a/${id}.json`) : null;
   if (!a || !isNum(a.p)) return null;
   const gen = new Date(a.generated).getTime();
-  return { src: "Yahoo", live: false, note: `hourly · ${esc(a.label)}`, p: a.p, pc: a.pc, ch: a.ch, chp: a.chp, t: Math.min(gen, closeTime(a.asof) + 864e5) };
+  // 24-hour markets: the last daily bar is the price at fetch time; exchange-traded indices close once a day
+  const t = ["FX", "Crypto"].includes(a.group) ? gen : Math.min(gen, closeTime(a.asof));
+  return { src: "Yahoo", live: false, note: `hourly · ${esc(a.label)}`, p: a.p, pc: a.pc, ch: a.ch, chp: a.chp, t };
 }
 
 // ------------------------------------------------------------ combine

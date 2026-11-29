@@ -169,9 +169,9 @@ function setupCommand() {
 }
 
 // ------------------------------------------------------------ chrome
-const TAPE = [["FOREXCOM:SPXUSD", "S&P 500"], ["FOREXCOM:NSXUSD", "Nasdaq 100"], ["FOREXCOM:DJI", "Dow 30"], ["TVC:RUT", "Russell 2000"], ["CAPITALCOM:VIX", "VIX"],
-  ["OANDA:XAUUSD", "Gold"], ["OANDA:XAGUSD", "Silver"], ["OANDA:WTICOUSD", "WTI"], ["TVC:US10Y", "US 10Y"], ["CAPITALCOM:DXY", "DXY"], ["FX:EURUSD", "EUR/USD"],
-  ["FX:USDJPY", "USD/JPY"], ["FX_IDC:USDINR", "USD/INR"], ["BITSTAMP:BTCUSD", "Bitcoin"], ["BITSTAMP:ETHUSD", "Ether"], ["NSE:NIFTY", "Nifty 50"]];
+const TAPE = [["FOREXCOM:SPXUSD", "S&P 500"], ["FOREXCOM:NSXUSD", "Nasdaq 100"], ["FOREXCOM:DJI", "Dow 30"], ["OANDA:US2000USD", "Russell 2000"], ["CAPITALCOM:VIX", "VIX"],
+  ["OANDA:XAUUSD", "Gold"], ["OANDA:XAGUSD", "Silver"], ["OANDA:WTICOUSD", "WTI"], ["FRED:DGS10", "US 10Y (daily)"], ["CAPITALCOM:DXY", "DXY"], ["FX:EURUSD", "EUR/USD"],
+  ["FX:USDJPY", "USD/JPY"], ["FX_IDC:USDINR", "USD/INR"], ["BITSTAMP:BTCUSD", "Bitcoin"], ["BITSTAMP:ETHUSD", "Ether"], ["BSE:SENSEX", "Sensex"]];
 
 function tickClock() {
   const now = new Date();

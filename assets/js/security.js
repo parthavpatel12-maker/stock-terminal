@@ -44,7 +44,8 @@ export async function renderSecurity(main, r, fn, go) {
     </div>
     <nav class="ftabs">${funcs.map(([f, l]) => `<a href="#/${encodeURIComponent(r.key)}/${f}" class="${f === fn ? "on" : ""}"><b>${f}</b><span>${l}</span></a>`).join("")}</nav>
     <div id="fnbody"></div>`;
-  tv("w-syminfo", "symbol-info", { symbol: r.tv, width: "100%" });
+  if (r.tv) tv("w-syminfo", "symbol-info", { symbol: r.tv, width: "100%" });
+  else $("#w-syminfo").innerHTML = `<div class="empty pad">TradingView doesn't allow ${esc(r.label)} on embedded sites, so this page uses our backup data (Yahoo, hourly) and other free sources instead.</div>`;
   startLive($("#livePx"), r, rec);
   $("#starBtn").onclick = () => {
     const my = store.json("my", []);
@@ -180,6 +181,12 @@ const fundRow = (x, w) => `<div class="recbar"><span title="${esc(x)}">${esc(x)}
 // ======================================================= DES
 async function DES(body, r, rec) {
   const eq = r.kind === "equity";
+  if (!eq && !r.tv) {
+    body.innerHTML = r.etf ? `<div class="asset-note">For options, fundamentals and signals on this market, open its ETF <a href="#/${r.etf}/DES">${r.etf}</a>.</div>` : "";
+    await backupAsset(body, r);
+    if (!body.querySelector("#bkChart")) body.insertAdjacentHTML("beforeend", empty("No backup data for this symbol yet."));
+    return;
+  }
   if (!eq) {
     body.innerHTML = `${r.etf ? `<div class="asset-note">${esc(r.label)}: live quote, chart and technical gauge. For options, fundamentals and signals on this asset, open its ETF <a href="#/${r.etf}/DES">${r.etf}</a>.</div>` : ""}
       <div class="grid">${tvPanel("CHART", "w-chart", 560, { cls: "span2" })}${tvPanel("LIVE TECHNICAL GAUGE", "w-tech", 560)}</div>
@@ -269,7 +276,8 @@ async function GP(body, r, rec) {
       ${panel("RISK &amp; RETURN", perfKV(rec), { meta: "dividend-adjusted" })}</div>
       <div class="grid"><div class="panel"><div class="ph"><span>CALENDAR-YEAR RETURNS</span><span class="meta">total return</span></div><div class="pbody"><div class="chartwrap" style="height:260px"><canvas id="yrChart"></canvas></div></div></div>
       ${panel("MONTHLY PRICES (HP)", `<div class="scroll-y" style="max-height:300px">${hpTable(rec)}</div>`, { cls: "span2", meta: "open · high · low · close · volume" })}</div>` : (r.kind === "equity" ? notCovered(r, "5-year statistics") : ""));
-  tvChart("w-gp", r.tv, { interval: "W", range: "60M", studies: ["STD;SMA", "STD;Volume"] });
+  if (r.tv) tvChart("w-gp", r.tv, { interval: "W", range: "60M", studies: ["STD;SMA", "STD;Volume"] });
+  else { $("#w-gp").closest(".grid").remove(); await backupAsset(body, r); }
   if (!rec?.px?.w5y?.length) return;
   const spy = r.yahoo === "SPY" ? null : await getJSON("t/SPY.json");
   let range = "5Y", mode = "px";
@@ -712,5 +720,6 @@ async function CN(body, r, rec) {
     if (Array.isArray(fh)) { items = fh.slice(0, 50).map((n) => ({ title: n.headline, link: n.url, source: n.source, published: new Date(n.datetime * 1000).toISOString() })); src = "Finnhub"; }
   }
   body.innerHTML = `<div class="grid">${items?.length ? panel(`HEADLINES · ${items.length}`, `<div class="scroll-y" style="max-height:760px">${newsList(items)}</div>`, { cls: "span2", meta: src }) : ""}${tvPanel("LIVE NEWS FEED", "w-cn", 800, { cls: items?.length ? "" : "span3" })}</div>`;
-  tv("w-cn", "timeline", { feedMode: "symbol", symbol: r.tv, displayMode: "regular", width: "100%", height: "100%" });
+  if (r.tv) tv("w-cn", "timeline", { feedMode: "symbol", symbol: r.tv, displayMode: "regular", width: "100%", height: "100%" });
+  else tv("w-cn", "timeline", { feedMode: "market", market: "index", displayMode: "regular", width: "100%", height: "100%" });
 }
