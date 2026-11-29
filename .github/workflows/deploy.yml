@@ -15,7 +15,7 @@ on:
     - cron: "53 */2 * * *"
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
   actions: write
@@ -49,17 +49,37 @@ jobs:
       - name: Install dependencies
         run: pip install -r scripts/requirements.txt
 
+      - name: Check out research ledger
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: ledger
+          path: ledger
+
       - name: Refresh market data
         timeout-minutes: 46
         continue-on-error: true
         working-directory: scripts
         env:
           PYTHONUNBUFFERED: "1"
+          LEDGER_DIR: ${{ github.workspace }}/ledger
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           HARD_MINUTES: "38"
           # code pushes deploy quickly; scheduled runs do the heavy lifting
           DEEP_MINUTES: ${{ github.event_name == 'push' && '5' || inputs.deep_minutes || '22' }}
         run: python -u run.py
+
+      - name: Append live alerts to the ledger
+        if: always()
+        continue-on-error: true
+        run: |
+          cd ledger || exit 0
+          git config user.name "PT Terminal bot"
+          git config user.email "parthavpatel12-maker@users.noreply.github.com"
+          git add -A alerts || true
+          if git diff --cached --quiet; then echo "no new alert records"; exit 0; fi
+          git commit -m "Live alerts $(date -u +%Y-%m-%dT%H:%MZ) (code ${GITHUB_SHA::7})"
+          for i in 1 2 3; do git pull --rebase -q origin ledger && git push -q origin ledger && break; sleep 5; done
 
       - name: Save data cache
         if: always()
@@ -76,13 +96,6 @@ jobs:
         run: |
           gh cache list --repo "$GITHUB_REPOSITORY" --key data-v2- --sort created_at --order desc --limit 100 --json id --jq '.[3:][].id' \
             | xargs -r -n1 gh cache delete --repo "$GITHUB_REPOSITORY"
-
-      - name: Check out research ledger
-        uses: actions/checkout@v4
-        continue-on-error: true
-        with:
-          ref: ledger
-          path: ledger
 
       - name: Assemble site
         run: |

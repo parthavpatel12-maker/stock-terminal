@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 import traceback
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 
@@ -836,10 +837,17 @@ def main() -> int:
     except Exception as e:
         log(f"yields failed: {e}")
 
-    fast_phase(members)
+    bars = fast_phase(members)
     write_json(STATE_PATH, state)
     assets_phase()
     build_index(members)
+    try:  # Strategies: live EBSC alert ledger (append-only)
+        from strat_live import run_live
+        ld = os.environ.get("LEDGER_DIR")
+        run_live(members, bars, DATA, Path(ld) if ld else None, log)
+    except Exception as e:
+        log(f"strat-live failed: {e}")
+        traceback.print_exc()
     if age_hours((read_json(DATA / "macro.json", {}) or {}).get("generated")) > 6:
         try:
             mac = sources.build_macro()
