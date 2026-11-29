@@ -108,6 +108,12 @@ export async function getQuote(r, rec) {
   if (!all.length) return null;
   // prefer real-time sources, then the most recent timestamp
   all.sort((a, b) => (b.live - a.live) || (b.t - a.t));
+  // if the freshest source has no daily change of its own, prefer a similarly fresh one that does,
+  // so price and change always describe the same instrument
+  if (!isNum(all[0].chp) && !all[0].live) {
+    const j = all.findIndex((x) => isNum(x.chp) && all[0].t - x.t < 864e5);
+    if (j > 0) all.unshift(all.splice(j, 1)[0]);
+  }
   const best = { ...all[0] };
   // fill missing change from a source that has the previous close
   if (!isNum(best.chp)) {
