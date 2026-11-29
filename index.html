@@ -53,7 +53,8 @@
     <label>Default ticker <input id="setDefault" placeholder="AAPL"></label>
     <label>Finnhub API key <span class="opt">(optional, free)</span>
       <input id="setFinnhub" placeholder="paste key — stays in this browser only"></label>
-    <p class="small">The terminal works without a key. A free key from <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io</a> adds analyst ratings and headlines for tickers outside the ~600 with full data. It is saved only in this browser.</p>
+    <div class="dlg-row"><button id="setTest" class="ghost-btn">Test key</button><span id="setTestOut" class="small"></span></div>
+    <p class="small"><b>LIVE mode:</b> a free key from <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io</a> turns on real-time U.S. stock prices (refreshed every 10 seconds) on every stock page, your portfolio and My list. It also adds analyst ratings and headlines for tickers outside the ~600 with full data. The key is saved only in this browser and never uploaded. Without a key, stock prices come from the hourly data, and the TradingView charts are 15 minutes delayed (exchange rules).</p>
     <div class="dlg-actions"><button value="cancel" class="ghost">Cancel</button><button id="setSave" value="save">Save</button></div>
   </form>
 </dialog>

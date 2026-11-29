@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import os
 import io
 import json
 import re
@@ -423,6 +424,11 @@ MACRO = [  # id, label, transform, unit, group, good direction (for colour only)
 
 
 def _fred_series(sid: str, start) -> list[tuple]:
+    key = os.environ.get("FRED_API_KEY")
+    if key:  # official API (free key) — works where the public CSV endpoint is blocked
+        j = json.loads(http_get(f"https://api.stlouisfed.org/fred/series/observations?series_id={sid}&api_key={key}"
+                                f"&file_type=json&observation_start={start}", timeout=20, retries=1))
+        return [(o["date"], float(o["value"])) for o in j.get("observations", []) if o.get("value") not in (".", None, "")]
     text = http_get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={start}", timeout=15, retries=0,
                     headers={"Accept": "text/csv,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9"}).decode()
     pts = []

@@ -252,3 +252,21 @@ ul.plain { padding-left: 18px; margin: 0 0 8px; font-family: var(--sans); line-h
   .dcf-grid { grid-template-columns: 1fr; }
   .sg { grid-template-columns: 90px 1fr; } .sg em { display: none; }
 }
+
+/* ---------- live price block & sources ---------- */
+.livepx { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.lp-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.lp-p { font-size: 28px; font-weight: 700; color: #fff; border-radius: 3px; padding: 0 2px; transition: background .6s; }
+.lp-p.tick-up { background: rgba(34,211,122,.25); } .lp-p.tick-down { background: rgba(255,84,84,.25); }
+.lp-c { font-size: 15px; font-weight: 600; }
+.lp-src { font-size: 11px; color: var(--dimmer); margin-top: 3px; }
+.lp-src b { color: var(--dim); }
+.lv { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: var(--neutral); border: 1px solid #3a3420; border-radius: 9px; padding: 1px 8px; }
+.lv.on { color: var(--up); border-color: #1d5a3a; animation: pulse 2s infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+.snap-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 18px; }
+@media (max-width: 1150px) { .snap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .snap-grid { grid-template-columns: 1fr; } }
+tr.clickrow { cursor: pointer; }
+.dlg-row { display: flex; align-items: center; gap: 10px; margin: -4px 0 10px; }
+.ghost-btn { background: transparent; color: var(--amber); border: 1px solid var(--amber-dim); font: 600 11.5px var(--mono); padding: 5px 10px; border-radius: 2px; cursor: pointer; }

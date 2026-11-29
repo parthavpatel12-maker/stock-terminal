@@ -54,6 +54,11 @@ export const ALIASES = {
   DAX: ["XETR:DAX", "index", "DAX 40"], FTSE: ["FOREXCOM:UKXGBP", "index", "FTSE 100"],
   US10Y: ["TVC:US10Y", "rate", "U.S. 10-year yield", "IEF"], US02Y: ["TVC:US02Y", "rate", "U.S. 2-year yield", "SHY"],
   US30Y: ["TVC:US30Y", "rate", "U.S. 30-year yield", "TLT"],
+  US13W: ["TVC:US03MY", "rate", "U.S. 3-month T-bill yield", "SGOV"], US5Y: ["TVC:US05Y", "rate", "U.S. 5-year yield"],
+  CCMP: ["NASDAQ:IXIC", "index", "Nasdaq Composite", "QQQ"], CAC40: ["EURONEXT:PX1", "index", "CAC 40"], SX5E: ["TVC:SX5E", "index", "Euro Stoxx 50"],
+  AS51: ["ASX:XJO", "index", "S&P/ASX 200"], SPTSX: ["TSX:TSX", "index", "S&P/TSX Composite"], IBOV: ["BMFBOVESPA:IBOV", "index", "Bovespa", "EWZ"],
+  SHCOMP: ["SSE:000001", "index", "Shanghai Composite", "FXI"], HSI: ["TVC:HSI", "index", "Hang Seng", "FXI"], NIKKEI225: ["TVC:NI225", "index", "Nikkei 225", "EWJ"],
+  PALLADIUMUSD: ["OANDA:XPDUSD", "metal", "Palladium spot"], USDCNY: ["FX_IDC:USDCNY", "fx", "USD/CNY"],
 };
 const CCY = ["USD", "EUR", "JPY", "GBP", "CHF", "AUD", "CAD", "NZD", "CNY", "CNH", "INR", "HKD", "SGD", "SEK", "NOK", "MXN", "ZAR", "TRY", "KRW", "BRL", "PLN", "DKK", "THB", "AED", "SAR"];
 const FX_MAJOR = ["EUR", "USD", "JPY", "GBP", "CHF", "AUD", "CAD", "NZD"];

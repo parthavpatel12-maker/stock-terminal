@@ -2,6 +2,7 @@
 import { recYield, $, $$, esc, f2, fInt, fPct, fBig, ratio, frac, fracS, divY, cls, pctC, fDate, ago, isNum, median, getJSON, loadIndex,
   finnhub, store, panel, tvPanel, kv, empty, seg, onSeg, sparkSVG, sortTable, chart, GRID, COLORS, SELF, REPO } from "./util.js";
 import { tv, tvChart } from "./tv.js";
+import { startLive, assetId } from "./quote.js";
 
 export const SEC_FUNCS = [
   ["DES", "Overview"], ["GP", "Price · 5Y"], ["FA", "Financials"], ["ANR", "Analysts"], ["EE", "Estimates"],
@@ -25,6 +26,7 @@ export async function renderSecurity(main, r, fn, go) {
     <div class="sec-head">
       <div id="w-syminfo" class="tvbox syminfo"></div>
       <div class="sec-meta">
+        <div id="livePx" class="livepx"><div class="loading small">checking quote sources</div></div>
         <div class="sec-title"><b>${esc(r.label)}</b> <span class="dim">${eq ? "US Equity" : r.kind === "fx" ? "Curncy" : r.kind === "crypto" ? "Crypto" : r.kind === "metal" || r.kind === "commodity" ? "Comdty" : "Index"}</span>
           ${rec ? `<span class="dim">· ${esc(rec.name || "")}</span>` : ""}</div>
         <div class="sec-tags">
@@ -43,6 +45,7 @@ export async function renderSecurity(main, r, fn, go) {
     <nav class="ftabs">${funcs.map(([f, l]) => `<a href="#/${encodeURIComponent(r.key)}/${f}" class="${f === fn ? "on" : ""}"><b>${f}</b><span>${l}</span></a>`).join("")}</nav>
     <div id="fnbody"></div>`;
   tv("w-syminfo", "symbol-info", { symbol: r.tv, width: "100%" });
+  startLive($("#livePx"), r, rec);
   $("#starBtn").onclick = () => {
     const my = store.json("my", []);
     const i = my.indexOf(r.key);
@@ -185,6 +188,7 @@ async function DES(body, r, rec) {
     tv("w-tech", "technical-analysis", { interval: "1D", width: "100%", height: "100%", symbol: r.tv, showIntervalTabs: true, displayMode: "multiple" });
     tv("w-news", "timeline", { feedMode: "symbol", symbol: r.tv, displayMode: "regular", width: "100%", height: "100%" });
     tv("w-ov", "symbol-overview", { symbols: [[r.label, r.tv + "|12M"]], chartOnly: false, width: "100%", height: "100%", autosize: true, showVolume: false, chartType: "area", scalePosition: "right", dateRanges: ["1d|1", "1m|30", "3m|60", "12m|1D", "60m|1W", "all|1M"] });
+    await backupAsset(body, r);
     return;
   }
   if (!rec) return fallbackDES(body, r);
@@ -225,6 +229,22 @@ async function DES(body, r, rec) {
   tvChart("w-chart", r.tv);
   tv("w-tech", "technical-analysis", { interval: "1D", width: "100%", height: "100%", symbol: r.tv, showIntervalTabs: true, displayMode: "multiple" });
   tv("w-profile", "symbol-profile", { width: "100%", height: "100%", symbol: r.tv });
+}
+
+// Our own chart + stats (Yahoo, hourly) for indices, metals, energy, FX, crypto and rates.
+// Shown on every asset page, so the page still works if a TradingView widget refuses the symbol.
+async function backupAsset(body, r) {
+  const id = assetId(r);
+  const a = id ? await getJSON(`a/${id}.json`) : null;
+  if (!a?.d1y?.length) return;
+  const wrap = document.createElement("div");
+  wrap.className = "grid";
+  wrap.innerHTML = `<div class="panel span2"><div class="ph"><span>BACKUP CHART · 1 YEAR</span><span class="meta">${esc(a.label)} · ${esc(a.src)} · updated ${ago(a.generated)}</span></div><div class="pbody"><div class="chartwrap" style="height:300px"><canvas id="bkChart"></canvas></div></div></div>
+    ${panel("STATS (BACKUP SOURCE)", kv([["Last", f2(a.p, a.p < 10 ? 4 : 2)], ["Day change", pctC(a.chp)], ["1 week", pctC(a.r1w, 1)], ["1 month", pctC(a.r1m, 1)], ["YTD", pctC(a.ytd, 1)], ["1 year", pctC(a.r1y, 1)],
+      ["52-week range", `${f2(a.lo52)} – ${f2(a.hi52)}`], ["50-day MA", f2(a.sma50)], ["200-day MA", f2(a.sma200)], ["RSI (14)", f2(a.rsi, 1)], ["As of", fDate(a.asof)]]) + `<div class="small">Instrument: ${esc(a.label)} (Yahoo symbol ${esc(a.y)}). Futures and spot prices can differ slightly.</div>`)}`;
+  body.appendChild(wrap);
+  chart("bkChart", { type: "line", data: { labels: a.d1y.map((x) => x[0]), datasets: [{ data: a.d1y.map((x) => x[1]), borderColor: COLORS.amber, backgroundColor: "rgba(255,159,26,.08)", fill: true, borderWidth: 1.6, pointRadius: 0, tension: 0.1 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, interaction: { mode: "index", intersect: false }, scales: { x: { grid: GRID, ticks: { maxTicksLimit: 8 } }, y: { grid: GRID } } } });
 }
 
 async function fallbackDES(body, r) {

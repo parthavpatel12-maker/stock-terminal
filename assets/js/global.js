@@ -2,6 +2,7 @@
 import { pctY, $, $$, esc, f2, fInt, fPct, fBig, ratio, frac, fracS, divY, cls, pctC, fDate, ago, isNum, median, getJSON, loadIndex,
   store, panel, tvPanel, kv, empty, seg, onSeg, sparkSVG, sortTable, chart, GRID, COLORS, SELF, REPO } from "./util.js";
 import { tv, tvMini } from "./tv.js";
+import { liveQuotes, ecbTable, cryptoMarkets } from "./quote.js";
 
 export const GLOBAL_FUNCS = [
   ["WEI", "World markets"], ["TOP", "Top news"], ["MOST", "Movers"], ["ECO", "Economy"], ["EARN", "Earnings"], ["GC", "Yield curve"],
@@ -29,6 +30,7 @@ async function WEI(el) {
         <div class="section-lbl">SECTORS · CAP-WEIGHTED</div>
         <table class="t compact"><thead><tr><th>Sector</th><th>Day</th><th>1M</th><th>1Y</th></tr></thead><tbody>${m.sectors.map((s) => `<tr><td>${esc(s.sector)}</td><td>${pctC(s.chp)}</td><td>${pctC(s.r1m, 1)}</td><td>${pctC(s.r1y, 1)}</td></tr>`).join("")}</tbody></table>`
         : empty("Market internals appear after the first data run.")}</div></div></div>
+    <div class="panel" style="margin-bottom:8px"><div class="ph"><span>MARKET SNAPSHOT</span><span class="meta" id="snapMeta">backup source · Yahoo hourly</span></div><div class="pbody" id="snap"></div></div>
     <div class="grid g4" id="weiCards"></div>
     <div class="grid">${tvPanel("ECONOMIC CALENDAR · THIS WEEK", "w-ecal", 480, { cls: "span2" })}${tvPanel("MARKET NEWS", "w-mnews", 480)}</div>`;
   tv("w-overview", "market-overview", {
@@ -45,11 +47,23 @@ async function WEI(el) {
       { title: "Crypto", symbols: [["BITSTAMP:BTCUSD", "Bitcoin"], ["BITSTAMP:ETHUSD", "Ethereum"], ["COINBASE:SOLUSD", "Solana"], ["BITSTAMP:XRPUSD", "XRP"]] },
     ].map((t) => ({ title: t.title, symbols: t.symbols.map(([s, d]) => ({ s, d })) })),
   });
+  snapshot($("#snap"), $("#snapMeta"));
   const cards = [["FOREXCOM:SPXUSD"], ["FOREXCOM:NSXUSD"], ["OANDA:XAUUSD"], ["TVC:US10Y"], ["CAPITALCOM:VIX"], ["CAPITALCOM:DXY"], ["OANDA:WTICOUSD"], ["BITSTAMP:BTCUSD"]];
   $("#weiCards").innerHTML = cards.map((_, i) => `<div class="panel"><div class="tvbox mini-card" id="wc${i}"></div></div>`).join("");
   cards.forEach(([s], i) => tvMini(`wc${i}`, s));
   tv("w-ecal", "events", { width: "100%", height: "100%", importanceFilter: "0,1", countryFilter: "us,eu,gb,jp,cn,in" });
   tv("w-mnews", "timeline", { feedMode: "all_symbols", displayMode: "compact", width: "100%", height: "100%" });
+}
+
+async function snapshot(el, meta, groups) {
+  const a = await getJSON("assets.json");
+  if (!a?.items?.length) { el.innerHTML = empty("The snapshot appears after the next data run."); return; }
+  meta.textContent = `${a.src} · updated ${ago(a.generated)} · click a row for its page`;
+  const gs = groups || ["Indices", "Rates", "Metals", "Energy", "FX", "Crypto"];
+  const fmt = (x) => (x.group === "Rates" ? f2(x.p, 3) + "%" : x.p < 10 ? f2(x.p, 4) : f2(x.p));
+  el.innerHTML = `<div class="snap-grid">${gs.map((g) => `<div><div class="section-lbl">${g.toUpperCase()}</div><table class="t compact">
+    <thead><tr><th>Name</th><th>Last</th><th>Day</th><th>1M</th><th>YTD</th><th></th></tr></thead><tbody>${a.items.filter((x) => x.group === g).map((x) => `<tr data-k="${x.id}" class="clickrow"><td>${esc(x.label.replace(/ \(.*\)$/, ""))}</td><td>${fmt(x)}</td><td>${pctC(x.chp)}</td><td>${pctC(x.r1m, 1)}</td><td>${pctC(x.ytd, 1)}</td><td style="width:70px">${sparkSVG(x.spark || [], { w: 70, h: 18 })}</td></tr>`).join("")}</tbody></table></div>`).join("")}</div>`;
+  el.querySelectorAll("tr[data-k]").forEach((tr) => tr.addEventListener("click", () => (location.hash = "#/" + tr.dataset.k)));
 }
 
 // ======================================================= TOP
@@ -148,7 +162,10 @@ async function FX(el) {
   const cards = [["OANDA:XAUUSD", "Gold"], ["OANDA:XAGUSD", "Silver"], ["OANDA:XPTUSD", "Platinum"], ["OANDA:XCUUSD", "Copper"], ["OANDA:WTICOUSD", "WTI oil"], ["OANDA:BCOUSD", "Brent"], ["FX:EURUSD", "EUR/USD"], ["FX_IDC:USDINR", "USD/INR"]];
   el.innerHTML = `<div class="small dim pad">Click any quote to open its live chart and gauge. Type <b>GOLD</b>, <b>SILVER</b>, <b>EURUSD</b> or <b>USDINR</b> in the command line.</div><div class="grid g4" id="fxCards"></div>
     <div class="grid">${tvPanel("FOREX CROSS RATES", "w-fxcross", 420, { cls: "span2" })}${tvPanel("METALS · FX · ENERGY", "w-fxq", 420)}</div>
-    <div class="grid">${tvPanel("CURRENCY STRENGTH HEAT MAP", "w-fxheat", 420, { cls: "span2" })}${panel("GOLD / SILVER RATIO", `<div id="gsr" class="tvbox" style="height:360px"></div>`, { meta: "ounces of silver per ounce of gold" })}</div>`;
+    <div class="grid">${tvPanel("CURRENCY STRENGTH HEAT MAP", "w-fxheat", 420, { cls: "span2" })}${panel("GOLD / SILVER RATIO", `<div id="gsr" class="tvbox" style="height:360px"></div>`, { meta: "ounces of silver per ounce of gold" })}</div>
+    <div class="panel" style="margin-bottom:8px"><div class="ph"><span>METALS · ENERGY · FX · CRYPTO (BACKUP SOURCE)</span><span class="meta" id="fxSnapMeta"></span></div><div class="pbody" id="fxSnap"></div></div>
+    <div class="grid"><div class="panel"><div class="ph"><span>ECB REFERENCE RATES</span><span class="meta" id="ecbMeta">official · per 1 USD</span></div><div class="pbody" id="ecb"></div></div>
+      <div class="panel span2"><div class="ph"><span>CRYPTO MARKETS</span><span class="meta">CoinGecko · live</span></div><div class="pbody scroll-x" id="cg"></div></div></div>`;
   $("#fxCards").innerHTML = cards.map(([s], i) => `<div class="panel clickable" data-s="${s}"><div class="tvbox mini-card" id="fc${i}"></div></div>`).join("");
   cards.forEach(([s], i) => tvMini(`fc${i}`, s));
   tv("w-fxcross", "forex-cross-rates", { width: "100%", height: "100%", currencies: ["EUR", "USD", "JPY", "GBP", "CHF", "AUD", "CAD", "CNY", "INR"] });
@@ -158,6 +175,19 @@ async function FX(el) {
     { name: "Energy", symbols: [["OANDA:WTICOUSD", "WTI"], ["OANDA:BCOUSD", "Brent"], ["OANDA:NATGASUSD", "Natural gas"]].map(([name, displayName]) => ({ name, displayName })) }] });
   tv("w-fxheat", "forex-heat-map", { width: "100%", height: "100%", currencies: ["EUR", "USD", "JPY", "GBP", "CHF", "AUD", "CAD", "NZD", "CNY", "INR"] });
   tv("gsr", "mini-symbol-overview", { symbol: "OANDA:XAUUSD/OANDA:XAGUSD", width: "100%", height: "100%", dateRange: "60M", autosize: true });
+  snapshot($("#fxSnap"), $("#fxSnapMeta"), ["Metals", "Energy", "FX", "Crypto"]);
+  ecbTable("USD").then((j) => {
+    if (!j?.rates) { $("#ecb").innerHTML = empty("ECB rates unavailable right now."); return; }
+    $("#ecbMeta").textContent = `official · per 1 USD · ${fDate(j.date)}`;
+    const names = { EUR: "Euro", JPY: "Japanese yen", GBP: "British pound", CHF: "Swiss franc", CAD: "Canadian dollar", AUD: "Australian dollar", CNY: "Chinese yuan", INR: "Indian rupee", HKD: "Hong Kong dollar", SGD: "Singapore dollar", KRW: "South Korean won", MXN: "Mexican peso", BRL: "Brazilian real", ZAR: "South African rand", SEK: "Swedish krona", NZD: "New Zealand dollar" };
+    $("#ecb").innerHTML = `<table class="t compact"><tbody>${Object.keys(names).filter((c) => j.rates[c]).map((c) => `<tr data-k="USD${c}" class="clickrow"><td><b>${c}</b> <span class="dim">${names[c]}</span></td><td>${f2(j.rates[c], j.rates[c] > 100 ? 2 : 4)}</td></tr>`).join("")}</tbody></table><div class="small">European Central Bank daily reference rates (via Frankfurter). Used as an independent cross-check for live FX quotes.</div>`;
+    $("#ecb").querySelectorAll("tr[data-k]").forEach((tr) => tr.addEventListener("click", () => (location.hash = "#/" + tr.dataset.k)));
+  });
+  cryptoMarkets(12).then((rows) => {
+    if (!Array.isArray(rows)) { $("#cg").innerHTML = empty("CoinGecko is unavailable right now (free-tier rate limit). Try again in a minute."); return; }
+    $("#cg").innerHTML = `<table class="t"><thead><tr><th>Coin</th><th>Price</th><th>24h</th><th>7d</th><th>Market cap</th><th>Volume 24h</th><th>7 days</th></tr></thead><tbody>${rows.map((c) => `<tr data-k="${esc(c.symbol.toUpperCase())}" class="clickrow"><td><b>${esc(c.symbol.toUpperCase())}</b> <span class="dim">${esc(c.name)}</span></td><td>${f2(c.current_price, c.current_price < 1 ? 4 : 2)}</td><td>${pctC(c.price_change_percentage_24h_in_currency ?? c.price_change_percentage_24h)}</td><td>${pctC(c.price_change_percentage_7d_in_currency)}</td><td>${fBig(c.market_cap)}</td><td>${fBig(c.total_volume)}</td><td style="width:90px">${sparkSVG(c.sparkline_in_7d?.price || [], { w: 90, h: 20 })}</td></tr>`).join("")}</tbody></table><div class="small">Powered by CoinGecko.</div>`;
+    $("#cg").querySelectorAll("tr[data-k]").forEach((tr) => tr.addEventListener("click", () => (location.hash = "#/" + tr.dataset.k)));
+  });
 }
 
 // ======================================================= IMAP
@@ -227,9 +257,11 @@ async function PORT(el, arg) {
     <div class="grid" style="margin-top:8px"><div class="panel"><div class="ph"><span>ALLOCATION BY SECTOR</span></div><div class="pbody" id="pAlloc"></div></div>
       <div class="panel"><div class="ph"><span>RISK</span></div><div class="pbody" id="pRisk"></div></div>
       <div class="panel"><div class="ph"><span>UPCOMING EVENTS</span></div><div class="pbody" id="pEvt"></div></div></div>`;
+  let live = {};
   const draw = () => {
     const rows = port.map((h) => {
-      const x = idx?.rows[h.s] || {};
+      const x = { ...(idx?.rows[h.s] || {}) };
+      if (live[h.s]) { x.p = live[h.s].p; x.chp = live[h.s].chp; }
       const p = x.p, val = isNum(p) ? p * h.q : null, cost = h.c * h.q;
       return { ...h, name: x.name, sector: x.sector || (x.type === "ETF" ? "ETF" : "—"), p, chp: x.chp, val, cost, pl: isNum(val) ? val - cost : null, plp: isNum(val) && cost ? (val / cost - 1) * 100 : null, day: isNum(val) && isNum(x.chp) ? val - val / (1 + x.chp / 100) : null, beta: x.beta, dy: x.dy, verdict: x.verdict, score: x.score, earn: x.earn };
     });
@@ -271,6 +303,16 @@ async function PORT(el, arg) {
   });
   draw();
   if (addSym) $("#pQ").focus();
+  const refresh = async () => {
+    if (!store.get("finnhub") || !port.length || !document.body.contains(el)) return;
+    live = await liveQuotes(port.map((h) => h.s));
+    if (Object.keys(live).length && document.body.contains(el)) {
+      draw();
+      $("#pSum").insertAdjacentHTML("beforeend", `<div class="small"><span class="lv on">● LIVE</span> prices from Finnhub · ${new Date().toLocaleTimeString()}</div>`);
+    }
+  };
+  refresh();
+  const iv = setInterval(() => (document.body.contains(el) ? refresh() : clearInterval(iv)), 60_000);
 }
 
 // ======================================================= MY
@@ -279,7 +321,9 @@ async function MY(el) {
   const my = store.json("my", []);
   el.innerHTML = `<div class="panel"><div class="ph"><span>MY LIST</span><span class="meta">star any security with ☆ to add it · saved in this browser</span></div><div class="pbody scroll-x" id="myTbl"></div></div>`;
   if (!my.length) { $("#myTbl").innerHTML = empty("Your list is empty. Open a ticker and click <b>☆ Add to My list</b>."); return; }
-  const rows = my.map((s) => ({ s, ...(idx?.rows[s] || { name: "live data only" }) }));
+  const live = await liveQuotes(my);
+  const rows = my.map((s) => ({ s, ...(idx?.rows[s] || { name: "live data only" }), ...(live[s] ? { p: live[s].p, chp: live[s].chp } : {}) }));
+  if (Object.keys(live).length) el.querySelector(".ph .meta").innerHTML = `<span class="lv on">● LIVE</span> Finnhub · ${new Date().toLocaleTimeString()}`;
   sortTable($("#myTbl"), [["s", "Ticker", (v) => tick(v)], ["name", "Name", (v) => `<span class="dim">${esc((v || "").slice(0, 30))}</span>`], ["p", "Price", (v) => f2(v)], ["chp", "Chg %", (v) => pctC(v)], ["ytd", "YTD", (v) => pctC(v, 1)],
     ["r1y", "1Y", (v) => pctC(v, 1)], ["pe", "P/E", ratio], ["rating", "Street", (v) => esc((v || "—").replace(/_/g, " "))], ["upside", "Upside", (v) => pctC(v, 1)], ["score", "Signal", (v, x) => verdictPill(x.verdict, v)],
     ["earn", "Earnings", (v) => (v ? fDate(v, { month: "short", day: "numeric" }) : "—")], ["s", "", (v) => `<button class="x" data-del="${esc(v)}" title="Remove">✕</button>`]], rows, { key: "mc", onRow: (s) => (location.hash = `#/${s}`) });

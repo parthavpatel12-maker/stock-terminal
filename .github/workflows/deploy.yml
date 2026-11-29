@@ -20,12 +20,11 @@ permissions:
   id-token: write
   actions: write
 
-concurrency:
-  group: data
-  cancel-in-progress: false
-
 jobs:
   build-deploy:
+    concurrency:
+      group: data
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 58
     environment:
@@ -56,6 +55,7 @@ jobs:
         working-directory: scripts
         env:
           PYTHONUNBUFFERED: "1"
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           HARD_MINUTES: "38"
           # code pushes deploy quickly; scheduled runs do the heavy lifting
           DEEP_MINUTES: ${{ github.event_name == 'push' && '5' || inputs.deep_minutes || '22' }}
@@ -94,3 +94,27 @@ jobs:
 
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # GitHub's cron can be delayed or skipped on new repos, so each run also schedules the next one.
+  # (Events created with GITHUB_TOKEN may trigger workflow_dispatch; concurrency keeps at most one queued.)
+  schedule-next:
+    needs: build-deploy
+    if: needs.build-deploy.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      actions: write
+    steps:
+      - name: Wait, then trigger the next refresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          H=$(date -u +%H); D=$(date -u +%u)
+          if [ "$D" -le 5 ] && [ "$H" -ge 13 ] && [ "$H" -lt 21 ]; then S=600; else S=2400; fi
+          echo "Next refresh in $((S/60)) minutes"
+          sleep "$S"
+          # only one chain: skip if another refresh is already queued or running
+          OTHERS=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --limit 20 --json databaseId,status \
+            --jq "[.[] | select(.databaseId != ${{ github.run_id }} and (.status == \"queued\" or .status == \"in_progress\" or .status == \"pending\" or .status == \"waiting\"))] | length")
+          if [ "$OTHERS" != "0" ]; then echo "Another refresh is already scheduled ($OTHERS); not chaining."; exit 0; fi
+          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main

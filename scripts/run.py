@@ -68,6 +68,69 @@ def is_rate_limit(e: Exception) -> bool:
     return "too many requests" in s or "ratelimit" in s or "429" in s
 
 
+# ================================================================= ASSETS
+# Backup quotes/charts for non-equity assets (used when a TradingView widget refuses a symbol).
+# id, yahoo symbol, label, group, tradingview symbol
+ASSETS = [
+    ("SPX", "^GSPC", "S&P 500", "Indices", "FOREXCOM:SPXUSD"), ("NDX", "^NDX", "Nasdaq-100", "Indices", "FOREXCOM:NSXUSD"),
+    ("CCMP", "^IXIC", "Nasdaq Composite", "Indices", "NASDAQ:IXIC"), ("DOW", "^DJI", "Dow Jones Industrial", "Indices", "FOREXCOM:DJI"),
+    ("RUT", "^RUT", "Russell 2000", "Indices", "TVC:RUT"), ("VIX", "^VIX", "CBOE Volatility (VIX)", "Indices", "CAPITALCOM:VIX"),
+    ("FTSE", "^FTSE", "FTSE 100", "Indices", "FOREXCOM:UKXGBP"), ("DAX", "^GDAXI", "DAX 40", "Indices", "XETR:DAX"),
+    ("CAC40", "^FCHI", "CAC 40", "Indices", "EURONEXT:PX1"), ("SX5E", "^STOXX50E", "Euro Stoxx 50", "Indices", "TVC:SX5E"),
+    ("NIKKEI", "^N225", "Nikkei 225", "Indices", "TVC:NI225"), ("HSI", "^HSI", "Hang Seng", "Indices", "TVC:HSI"),
+    ("SHCOMP", "000001.SS", "Shanghai Composite", "Indices", "SSE:000001"), ("NIFTY", "^NSEI", "Nifty 50", "Indices", "NSE:NIFTY"),
+    ("SENSEX", "^BSESN", "BSE Sensex", "Indices", "BSE:SENSEX"), ("AS51", "^AXJO", "S&P/ASX 200", "Indices", "ASX:XJO"),
+    ("SPTSX", "^GSPTSE", "S&P/TSX Composite", "Indices", "TSX:TSX"), ("IBOV", "^BVSP", "Bovespa", "Indices", "BMFBOVESPA:IBOV"),
+    ("US13W", "^IRX", "U.S. 13-week T-bill yield", "Rates", "TVC:US03MY"), ("US5Y", "^FVX", "U.S. 5-year yield", "Rates", "TVC:US05Y"),
+    ("US10Y", "^TNX", "U.S. 10-year yield", "Rates", "TVC:US10Y"), ("US30Y", "^TYX", "U.S. 30-year yield", "Rates", "TVC:US30Y"),
+    ("GOLD", "GC=F", "Gold (COMEX futures)", "Metals", "OANDA:XAUUSD"), ("SILVER", "SI=F", "Silver (COMEX futures)", "Metals", "OANDA:XAGUSD"),
+    ("PLATINUM", "PL=F", "Platinum (NYMEX futures)", "Metals", "OANDA:XPTUSD"), ("PALLADIUM", "PA=F", "Palladium (NYMEX futures)", "Metals", "OANDA:XPDUSD"),
+    ("COPPER", "HG=F", "Copper (COMEX futures)", "Metals", "OANDA:XCUUSD"), ("OIL", "CL=F", "WTI crude (NYMEX futures)", "Energy", "OANDA:WTICOUSD"),
+    ("BRENT", "BZ=F", "Brent crude (ICE futures)", "Energy", "OANDA:BCOUSD"), ("NATGAS", "NG=F", "Natural gas (NYMEX futures)", "Energy", "OANDA:NATGASUSD"),
+    ("DXY", "DX-Y.NYB", "U.S. dollar index", "FX", "CAPITALCOM:DXY"), ("EURUSD", "EURUSD=X", "EUR/USD", "FX", "FX:EURUSD"),
+    ("GBPUSD", "GBPUSD=X", "GBP/USD", "FX", "FX:GBPUSD"), ("USDJPY", "JPY=X", "USD/JPY", "FX", "FX:USDJPY"),
+    ("USDCHF", "CHF=X", "USD/CHF", "FX", "FX:USDCHF"), ("AUDUSD", "AUDUSD=X", "AUD/USD", "FX", "FX:AUDUSD"),
+    ("USDCAD", "CAD=X", "USD/CAD", "FX", "FX:USDCAD"), ("USDINR", "INR=X", "USD/INR", "FX", "FX_IDC:USDINR"),
+    ("USDCNY", "CNY=X", "USD/CNY", "FX", "FX_IDC:USDCNY"), ("BTC", "BTC-USD", "Bitcoin", "Crypto", "BITSTAMP:BTCUSD"),
+    ("ETH", "ETH-USD", "Ethereum", "Crypto", "BITSTAMP:ETHUSD"), ("SOL", "SOL-USD", "Solana", "Crypto", "COINBASE:SOLUSD"),
+    ("XRP", "XRP-USD", "XRP", "Crypto", "BITSTAMP:XRPUSD"), ("DOGE", "DOGE-USD", "Dogecoin", "Crypto", "BINANCE:DOGEUSDT"),
+]
+
+
+def assets_phase() -> None:
+    import pandas as pd
+    import yfinance as yf
+
+    ys = [a[1] for a in ASSETS]
+    try:
+        df = yf.download(ys, period="2y", interval="1d", auto_adjust=False, group_by="ticker", threads=True, progress=False, timeout=30)
+    except Exception as e:
+        log(f"assets: download failed: {e}")
+        return
+    items = []
+    for aid, y, label, group, tvs in ASSETS:
+        try:
+            sub = df[y] if isinstance(df.columns, pd.MultiIndex) else df
+            c = sub["Close"].dropna().astype(float)
+            if len(c) < 2:
+                continue
+            t = technicals(c)
+            p, pc = float(c.iloc[-1]), float(c.iloc[-2])
+            it = {"id": aid, "y": y, "label": label, "group": group, "tv": tvs, "p": p, "pc": pc, "ch": p - pc,
+                  "chp": (p / pc - 1) * 100 if pc else None, "asof": c.index[-1].strftime("%Y-%m-%d"),
+                  "hi52": t.get("high52"), "lo52": t.get("low52"), "r1w": t.get("ret_1w"), "r1m": t.get("ret_1m"),
+                  "ytd": t.get("ytd"), "r1y": t.get("ret_1y"), "sma50": t.get("sma50"), "sma200": t.get("sma200"),
+                  "rsi": t.get("rsi14"), "spark": [round(float(v), 6) for v in c.iloc[-63:].tolist()]}
+            items.append(it)
+            write_json(DATA / "a" / f"{aid}.json", {**it, "src": "Yahoo Finance", "generated": now_iso(),
+                                                    "d1y": [[d.strftime("%Y-%m-%d"), round(float(v), 6)] for d, v in c.iloc[-260:].items()]})
+        except Exception as e:
+            log(f"assets: {aid} failed: {e}")
+    if items:
+        write_json(DATA / "assets.json", {"generated": now_iso(), "src": "Yahoo Finance", "items": items})
+    log(f"assets: {len(items)}/{len(ASSETS)} backup quotes")
+
+
 # =================================================================== FAST
 def fast_phase(members: dict) -> dict:
     import pandas as pd
@@ -775,6 +838,7 @@ def main() -> int:
 
     fast_phase(members)
     write_json(STATE_PATH, state)
+    assets_phase()
     build_index(members)
     if age_hours((read_json(DATA / "macro.json", {}) or {}).get("generated")) > 6:
         try:

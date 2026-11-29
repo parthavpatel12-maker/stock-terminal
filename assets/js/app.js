@@ -3,6 +3,7 @@ import { $, $$, esc, store, getJSON, loadIndex, indexSync, clearCache, destroyCh
 import { tv, resolve, ALIASES } from "./tv.js";
 import { renderSecurity, SEC_FUNCS } from "./security.js";
 import { renderGlobal, GLOBAL_FUNCS } from "./global.js";
+import { stopLive, testFinnhub } from "./quote.js";
 
 const GSET = new Set(GLOBAL_FUNCS.map((f) => f[0]));
 const SSET = new Set(SEC_FUNCS.map((f) => f[0]));
@@ -21,6 +22,7 @@ async function route() {
   const parts = path.split("/").map(decodeURIComponent).filter(Boolean);
   const first = (parts[0] || "").toUpperCase();
   destroyCharts();
+  stopLive();
   loadIndex().then((idx) => { if (idx) $("#dataUpdated").textContent = `data ${ago(idx.generated)} · ${Object.keys(idx.rows).length} securities`; });
   const main = $("#main");
   window.scrollTo({ top: 0 });
@@ -199,6 +201,12 @@ async function init() {
   });
   const dlg = $("#settings");
   $("#settingsBtn").addEventListener("click", () => { $("#setDefault").value = store.get("default", "AAPL"); $("#setFinnhub").value = store.get("finnhub"); dlg.showModal(); });
+  $("#setTest").addEventListener("click", async (e) => {
+    e.preventDefault();
+    const k = $("#setFinnhub").value.trim();
+    $("#setTestOut").textContent = k ? "testing…" : "Paste a key first.";
+    if (k) $("#setTestOut").textContent = await testFinnhub(k);
+  });
   $("#setSave").addEventListener("click", () => {
     store.set("default", ($("#setDefault").value || "AAPL").trim().toUpperCase());
     store.set("finnhub", $("#setFinnhub").value.trim());
