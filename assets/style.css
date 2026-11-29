@@ -270,3 +270,20 @@ ul.plain { padding-left: 18px; margin: 0 0 8px; font-family: var(--sans); line-h
 tr.clickrow { cursor: pointer; }
 .dlg-row { display: flex; align-items: center; gap: 10px; margin: -4px 0 10px; }
 .ghost-btn { background: transparent; color: var(--amber); border: 1px solid var(--amber-dim); font: 600 11.5px var(--mono); padding: 5px 10px; border-radius: 2px; cursor: pointer; }
+
+/* ---------- Strategies (#/STRAT) ---------- */
+.strat-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.strat-head .ftabs { margin-bottom: 0; }
+.panel.attn { border-left: 3px solid var(--amber); margin-bottom: 8px; }
+.attn-q { color: var(--amber); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 12px; margin-bottom: 4px; }
+.attn-a { font-size: 14px; line-height: 1.45; margin-bottom: 6px; }
+.attn .small { margin-top: 4px; line-height: 1.45; }
+.scard .ph .tk { font-weight: 700; color: var(--amber); font-size: 14px; }
+.scard-note { font-size: 13px; margin-bottom: 6px; color: #fff; }
+.hist-est { border: 1px dashed var(--line2); padding: 6px 8px; border-radius: 2px; }
+.hist-est .small { margin-bottom: 4px; }
+ol.rules, ol.answers { margin: 0; padding-left: 18px; line-height: 1.5; font-size: 12.5px; }
+ol.answers li { margin-bottom: 6px; }
+table.t tr.hl td { background: rgba(255, 159, 26, .08); }
+table.t tr.hl td:first-child { color: var(--amber); font-weight: 700; }
+.scroll-x table.t td[style*="text-align:left"] { white-space: normal; min-width: 160px; }

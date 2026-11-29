@@ -6,13 +6,14 @@ import { liveQuotes, ecbTable, cryptoMarkets } from "./quote.js";
 
 export const GLOBAL_FUNCS = [
   ["WEI", "World markets"], ["TOP", "Top news"], ["MOST", "Movers"], ["ECO", "Economy"], ["EARN", "Earnings"], ["GC", "Yield curve"],
-  ["FX", "FX & metals"], ["IMAP", "Heatmap"], ["EQS", "Screener"], ["PORT", "Portfolio"], ["MY", "My list"], ["HELP", "Help"],
+  ["FX", "FX & metals"], ["IMAP", "Heatmap"], ["EQS", "Screener"], ["STRAT", "Strategies"], ["PORT", "Portfolio"], ["MY", "My list"], ["HELP", "Help"],
 ];
 
 const verdictPill = (v, s) => (v ? `<span class="pill ${v.includes("BULL") ? "bull" : v.includes("BEAR") ? "bear" : "neutral"}">${esc(v)}${isNum(s) ? ` ${s > 0 ? "+" : ""}${s}` : ""}</span>` : "—");
 const tick = (s) => `<a href="#/${s}">${esc(s)}</a>`;
 
 export async function renderGlobal(main, fn, arg, go) {
+  if (fn === "STRAT") { const { renderStrat } = await import("./strat.js"); return renderStrat(main, arg || location.hash.split("/")[2]); }
   const F = { WEI, TOP, MOST, ECO, EARN, GC, FX, IMAP, EQS, PORT, MY, HELP }[fn] || WEI;
   main.innerHTML = `<div id="gbody"></div>`;
   await F($("#gbody"), arg, go);

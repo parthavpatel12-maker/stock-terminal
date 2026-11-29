@@ -100,9 +100,9 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp -r index.html assets watchlist.txt _site/
+          cp -r index.html assets watchlist.txt config _site/
           mkdir -p _site/data && cp -r data/. _site/data/ 2>/dev/null || true
-          rm -f _site/data/state.json _site/data/sec_cik.json
+          rm -f _site/data/state.json _site/data/sec_cik.json _site/data/strat_live_state.json
           rm -rf _site/data/research
           if [ -d ledger/strat ]; then mkdir -p _site/data/strat && cp -r ledger/strat/. _site/data/strat/; fi
           if [ -d ledger/alerts ]; then mkdir -p _site/data/alerts && cp -r ledger/alerts/. _site/data/alerts/; fi

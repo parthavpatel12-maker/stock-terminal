@@ -8,7 +8,7 @@ import { stopLive, testFinnhub } from "./quote.js";
 const GSET = new Set(GLOBAL_FUNCS.map((f) => f[0]));
 const SSET = new Set(SEC_FUNCS.map((f) => f[0]));
 const ALIAS_CMD = { WATCH: "MY", WATCHLIST: "MY", MARKETS: "WEI", NEWS: "TOP", ECONOMY: "ECO", MACRO: "ECO", RATES: "GC", YIELDS: "GC", FOREX: "FX", METALS: "FX",
-  HEATMAP: "IMAP", SCREENER: "EQS", PORTFOLIO: "PORT", MOVERS: "MOST", CALENDAR: "ECO", EARNINGS: "EARN", "?": "HELP" };
+  HEATMAP: "IMAP", SCREENER: "EQS", PORTFOLIO: "PORT", MOVERS: "MOST", STRATEGIES: "STRAT", STRATEGY: "STRAT", SWING: "STRAT", ALERTS: "STRAT", CALENDAR: "ECO", EARNINGS: "EARN", "?": "HELP" };
 const SEC_ALIAS = { GIP: "GP", HP: "GP", CHART: "GP", FIN: "FA", ANALYSTS: "ANR", EST: "EE", ERN: "EE", HOLDERS: "HDS", OWN: "HDS", DIV: "DVD", PEERS: "RV", COMP: "RV", OPTIONS: "OMON", OPT: "OMON", NEWS: "CN" };
 let current = { sym: null };
 let SEARCH = null;
