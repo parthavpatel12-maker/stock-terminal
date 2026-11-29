@@ -486,8 +486,11 @@ const COLL = { avg: "Average", low: "Low", high: "High", yearAgoEps: "Year-ago E
   current: "Current", "7daysAgo": "7 days ago", "30daysAgo": "30 days ago", "60daysAgo": "60 days ago", "90daysAgo": "90 days ago",
   upLast7days: "Up (7d)", upLast30days: "Up (30d)", downLast30days: "Down (30d)", downLast7Days: "Down (7d)", downLast7days: "Down (7d)",
   stockTrend: "This stock", indexTrend: "S&P 500", epsActual: "Actual", epsEstimate: "Estimate", epsDifference: "Difference", surprisePercent: "Surprise" };
-function genTable(t, { money = false, pctCols = ["growth", "surprisePercent", "stockTrend", "indexTrend"], idxFmt } = {}) {
-  if (!t?.rows?.length) return empty("Not available.");
+const HIDE_COLS = new Set(["currency", "methodology"]);
+function genTable(t0, { money = false, pctCols = ["growth", "surprisePercent", "stockTrend", "indexTrend"], idxFmt } = {}) {
+  if (!t0?.rows?.length) return empty("Not available.");
+  const keep = t0.cols.map((c, i) => [c, i]).filter(([c]) => !HIDE_COLS.has(c));
+  const t = { ...t0, cols: keep.map(([c]) => c), rows: t0.rows.map((r) => [r[0], ...keep.map(([, i]) => r[i + 1])]) };
   const fmt = (c, v) => (v === null || v === undefined ? "—" : pctCols.includes(c) ? (isNum(v) ? pctC(v * 100, 1) : esc(v)) : c === "numberOfAnalysts" || /^(up|down)/.test(c) ? fInt(v) : money && isNum(v) ? fBig(v) : isNum(v) ? f2(v) : esc(v));
   return `<table class="t"><thead><tr><th>${esc(t.index ? (t.index === "period" ? "Period" : t.index === "quarter" ? "Quarter" : t.index) : "")}</th>${t.cols.map((c) => `<th>${esc(COLL[c] || c)}</th>`).join("")}</tr></thead><tbody>
     ${t.rows.map((r) => `<tr><td>${idxFmt ? idxFmt(r[0]) : esc(PER[r[0]] || r[0])}</td>${t.cols.map((c, i) => `<td>${fmt(c, r[i + 1])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
@@ -536,9 +539,19 @@ async function HDS(body, r, rec) {
   const bar = (l, v) => `<div class="recbar"><span>${l}</span><div class="bar"><span style="width:${Math.min(100, (v || 0) * 100)}%;background:var(--cyan)"></span></div><span class="n">${frac(v, 1)}</span></div>`;
   body.innerHTML = `<div class="grid">
       ${panel("OWNERSHIP", `<div class="recbars">${bar("Institutions", m.institutionsPercentHeld)}${bar("Insiders", m.insidersPercentHeld)}${bar("Inst. of float", m.institutionsFloatPercentHeld)}</div>` + kv([["Institutions holding", fInt(m.institutionsCount)], ["Shares outstanding", fBig(rec.quote?.sh, "")], ["Float", fBig(rec.quote?.float, "")], ["Short % of float", frac(rec.quote?.short_pct)], ["Days to cover", f2(rec.quote?.short_ratio)]]))}
-      ${panel("INSIDER ACTIVITY · 6 MONTHS", h.insider_summary?.rows?.length ? genTable({ ...h.insider_summary, index: "" }, { pctCols: [] }).replace(/<td>(\d+)<\/td>/g, "<td>$1</td>") : empty("Not available."), { cls: "span2" })}</div>
+      ${panel("INSIDER ACTIVITY · 6 MONTHS", insiderSummary(h.insider_summary), { cls: "span2" })}</div>
     <div class="grid">${panel("TOP INSTITUTIONAL HOLDERS", `<div class="scroll-x">${holderTbl(h.inst)}</div>`, { cls: "span2" })}${panel("TOP FUND HOLDERS", `<div class="scroll-x">${holderTbl(h.funds)}</div>`)}</div>
     ${panel("INSIDER TRANSACTIONS", `<div class="scroll-x">${insHTML}</div>`, { meta: "Form 4 filings, via Yahoo Finance" })}`;
+}
+
+function insiderSummary(t) {
+  if (!t?.rows?.length) return empty("Not available.");
+  const c = t.cols, li = 1, si = c.indexOf("Shares") + 1, ti = c.indexOf("Trans") + 1;
+  return `<table class="t"><thead><tr><th>Last 6 months</th><th>Shares</th><th>Transactions</th></tr></thead><tbody>${t.rows.map((r) => {
+    const lbl = String(r[li] || ""), pctRow = lbl.startsWith("%");
+    const k = /sale/i.test(lbl) ? "down" : /purchase/i.test(lbl) && !/net/i.test(lbl) ? "up" : "";
+    return `<tr><td class="${k}">${esc(lbl)}</td><td>${pctRow ? (isNum(r[si]) ? fPct(r[si] * 100, 2, false) : "—") : fInt(r[si])}</td><td>${isNum(r[ti]) ? fInt(r[ti]) : ""}</td></tr>`;
+  }).join("")}</tbody></table>`;
 }
 
 // ======================================================= DVD
@@ -547,15 +560,19 @@ async function DVD(body, r, rec) {
   const d = rec.div || {};
   if (!d.hist?.length) { body.innerHTML = panel("DIVIDENDS", empty(`${esc(r.label)} has paid no cash dividends in the last 5 years.`) + (rec.splits?.length ? `<div class="section-lbl">SPLITS</div>${rec.splits.map((s) => `<div>${fDate(s[0])}: ${s[1]}-for-1</div>`).join("")}` : "")); return; }
   const ann = d.annual || [];
-  const full = ann.filter((x) => x[0] < new Date().getFullYear());
+  const cnt = {};
+  d.hist.forEach((x) => (cnt[x[0].slice(0, 4)] = (cnt[x[0].slice(0, 4)] || 0) + 1));
+  const typical = Math.max(...Object.values(cnt));
+  // only complete calendar years (drop the partial first year of the window and the current year)
+  const full = ann.filter((x) => x[0] < new Date().getFullYear() && (cnt[x[0]] || 0) >= typical);
   const g = full.length >= 2 && full[0][1] > 0 ? (Math.pow(full[full.length - 1][1] / full[0][1], 1 / (full.length - 1)) - 1) * 100 : null;
   body.innerHTML = `<div class="grid">
       ${panel("DIVIDEND SUMMARY", kv([["Annual rate", f2(d.rate)], ["Trailing 12-month paid", f2(d.trailing)], ["Yield", recYield(rec)], ["5-year average yield", isNum(d.avg5y) ? fPct(d.avg5y, 2, false) : "—"],
-        ["Payout ratio", frac(d.payout)], ["Ex-dividend date", fDate(d.ex || rec.ee?.next?.ex_div)], ["Payment date", fDate(rec.ee?.next?.div_pay)], ["Dividend growth (CAGR)", g !== null ? fPct(g, 1) : "—"], ["Payments in 5 years", d.hist.length]]))}
-      <div class="panel span2"><div class="ph"><span>DIVIDENDS PER SHARE BY YEAR</span><span class="meta">current year is partial</span></div><div class="pbody"><div class="chartwrap" style="height:280px"><canvas id="dvdChart"></canvas></div></div></div></div>
+        ["Payout ratio", frac(d.payout)], ["Ex-dividend date", fDate(d.ex || rec.ee?.next?.ex_div)], ["Payment date", fDate(rec.ee?.next?.div_pay)], [`Dividend growth (CAGR${full.length >= 2 ? `, ${full[0][0]}–${full[full.length - 1][0]}` : ""})`, g !== null ? fPct(g, 1) : "—"], ["Payments in 5 years", d.hist.length]]))}
+      <div class="panel span2"><div class="ph"><span>DIVIDENDS PER SHARE BY YEAR</span><span class="meta">faded bars = partial years</span></div><div class="pbody"><div class="chartwrap" style="height:280px"><canvas id="dvdChart"></canvas></div></div></div></div>
     ${panel("PAYMENT HISTORY", `<div class="scroll-y" style="max-height:360px"><table class="t"><thead><tr><th>Ex-date</th><th>Amount</th><th>Change</th></tr></thead><tbody>${[...d.hist].reverse().map((x, i, arr) => `<tr><td>${fDate(x[0])}</td><td>${x[1].toFixed(4)}</td><td>${arr[i + 1] ? pctC((x[1] / arr[i + 1][1] - 1) * 100, 1) : ""}</td></tr>`).join("")}</tbody></table></div>` +
       (rec.splits?.length ? `<div class="section-lbl">STOCK SPLITS</div>${rec.splits.map((s) => `<div>${fDate(s[0])}: ${s[1]}-for-1</div>`).join("")}` : ""))}`;
-  chart("dvdChart", { type: "bar", data: { labels: ann.map((x) => x[0]), datasets: [{ data: ann.map((x) => x[1]), backgroundColor: ann.map((x) => (x[0] === new Date().getFullYear() ? "rgba(255,159,26,.4)" : "rgba(255,159,26,.8)")) }] },
+  chart("dvdChart", { type: "bar", data: { labels: ann.map((x) => x[0]), datasets: [{ data: ann.map((x) => x[1]), backgroundColor: ann.map((x) => ((cnt[x[0]] || 0) < typical ? "rgba(255,159,26,.35)" : "rgba(255,159,26,.85)")) }] },
     options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` $${c.parsed.y.toFixed(4)} per share` } } }, scales: { x: { grid: GRID }, y: { grid: GRID } } } });
 }
 
