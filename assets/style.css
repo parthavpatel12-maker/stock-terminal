@@ -161,6 +161,7 @@ table.t th { color: var(--amber); font-weight: 600; text-align: right; padding: 
 table.t th:first-child, table.t td:first-child { text-align: left; }
 table.t td { padding: 4px 8px; text-align: right; border-bottom: 1px solid #151519; white-space: nowrap; }
 table.t tr:hover td { background: #131317; }
+table.t th.l, table.t td.l { text-align: left; }
 table.t.compact td, table.t.compact th { padding: 3px 6px; }
 table.t tr.sub td { color: var(--dimmer); font-size: 11px; }
 table.t tr.hl td:first-child { color: #fff; font-weight: 600; }

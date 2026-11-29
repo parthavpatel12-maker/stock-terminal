@@ -77,7 +77,7 @@ def fast_phase(members: dict) -> dict:
     for i in range(0, len(syms), 100):
         chunk = syms[i:i + 100]
         try:
-            df = yf.download(chunk, period="1y", interval="1d", auto_adjust=False, group_by="ticker", threads=True,
+            df = yf.download(chunk, period="2y", interval="1d", auto_adjust=False, group_by="ticker", threads=True,
                              progress=False, actions=False, timeout=30)
         except Exception as e:
             log(f"fast: batch {i} failed: {e}")
@@ -645,6 +645,15 @@ def timed_deep(s, meta, cik, rf):
 
 
 # ================================================================= MARKET
+YAHOO_TO_GICS = {"Technology": "Information Technology", "Healthcare": "Health Care", "Financial Services": "Financials",
+                 "Consumer Cyclical": "Consumer Discretionary", "Consumer Defensive": "Consumer Staples", "Basic Materials": "Materials"}
+
+
+def gics(r: dict, m: dict) -> str | None:
+    sec = m.get("sec") or r.get("sector")
+    return YAHOO_TO_GICS.get(sec, sec)
+
+
 def build_index(members: dict) -> None:
     rows, earn, breadth = {}, [], {"adv": 0, "dec": 0, "unch": 0, "a50": 0, "a200": 0, "n50": 0, "n200": 0, "hi": 0, "lo": 0, "n": 0}
     sectors: dict[str, dict] = {}
@@ -655,7 +664,7 @@ def build_index(members: dict) -> None:
             continue
         q, v, t, an, sg = r.get("quote") or {}, r.get("val") or {}, r.get("tech") or {}, r.get("anr") or {}, r.get("sig") or {}
         nx = ((r.get("ee") or {}).get("next") or {})
-        rows[s] = [r.get("name"), r.get("type"), r.get("sector") or m.get("sec"), r.get("industry") or m.get("ind"),
+        rows[s] = [r.get("name"), r.get("type"), gics(r, m), m.get("ind") or r.get("industry"),
                    q.get("p"), q.get("chp"), q.get("mc"), v.get("trailing_pe"), v.get("forward_pe"), v.get("ev_ebitda"),
                    v.get("price_to_sales"), v.get("profit_margin"), v.get("revenue_growth"), (r.get("div") or {}).get("yield"),
                    t.get("ret_1m"), t.get("ytd"), t.get("ret_1y"), sg.get("verdict"), sg.get("score"), an.get("key"),
@@ -680,7 +689,7 @@ def build_index(members: dict) -> None:
                 breadth["hi"] += 1
             if t.get("low52") and p and p <= t["low52"] * 1.005:
                 breadth["lo"] += 1
-            sec = r.get("sector") or m.get("sec") or "Other"
+            sec = gics(r, m) or "Other"
             g = sectors.setdefault(sec, {"sector": sec, "w": 0.0, "c": 0.0, "m1": 0.0, "y1": 0.0, "wy": 0.0, "n": 0})
             w = q.get("mc") or 1e9
             g["w"] += w

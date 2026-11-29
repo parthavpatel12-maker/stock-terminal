@@ -21,6 +21,7 @@ async function route() {
   const parts = path.split("/").map(decodeURIComponent).filter(Boolean);
   const first = (parts[0] || "").toUpperCase();
   destroyCharts();
+  loadIndex().then((idx) => { if (idx) $("#dataUpdated").textContent = `data ${ago(idx.generated)} · ${Object.keys(idx.rows).length} securities`; });
   const main = $("#main");
   window.scrollTo({ top: 0 });
   if (!first) return go(store.get("default", "AAPL"));

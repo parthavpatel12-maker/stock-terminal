@@ -564,9 +564,11 @@ async function RV(body, r, rec) {
   const idx = await loadIndex();
   if (!rec || !idx) { body.innerHTML = notCovered(r, "Peer comparisons"); return; }
   const all = Object.values(idx.rows).filter((x) => x.type !== "ETF");
-  let peers = all.filter((x) => x.industry && x.industry === rec.industry);
-  let basis = `industry: ${rec.industry}`;
-  if (peers.length < 6) { peers = all.filter((x) => x.sector && x.sector === rec.sector); basis = `sector: ${rec.sector}`; }
+  const self = idx.rows[r.yahoo] || {};
+  const ind = self.industry || rec.industry, sec = self.sector || rec.sector;
+  let peers = all.filter((x) => x.industry && x.industry === ind);
+  let basis = `industry: ${ind}`;
+  if (peers.length < 6) { peers = all.filter((x) => x.sector && x.sector === sec); basis = `sector: ${sec}`; }
   peers = peers.sort((a, b) => (b.mc || 0) - (a.mc || 0)).slice(0, 18);
   if (!peers.find((x) => x.s === r.yahoo) && idx.rows[r.yahoo]) peers.push(idx.rows[r.yahoo]);
   const cols = [["s", "Ticker", (v) => `<a href="#/${v}/RV">${v}</a>`], ["name", "Name", (v) => `<span class="dim">${esc((v || "").slice(0, 26))}</span>`], ["mc", "Mkt cap", (v) => fBig(v)],

@@ -127,14 +127,15 @@ export function sparkSVG(values, { w = 120, h = 30, color = null, fill = false }
 // sortable table: cols = [[key,label,fmt?,align?]], rows = objects
 export function sortTable(el, cols, rows, { key, dir = -1, onRow, rowCls } = {}) {
   let sk = key || cols[0][0], sd = dir;
+  const txt = new Set(cols.filter(([k], i) => i > 0 && rows.some((r) => typeof r[k] === "string") && !rows.some((r) => typeof r[k] === "number")).map(([k]) => k));
   const draw = () => {
     const rs = [...rows].sort((a, b) => {
       const x = a[sk], y = b[sk];
       if (typeof x === "string" || typeof y === "string") return String(x ?? "").localeCompare(String(y ?? "")) * sd;
       return ((isNum(x) ? x : -Infinity) - (isNum(y) ? y : -Infinity)) * sd;
     });
-    el.innerHTML = `<table class="t sortable"><thead><tr>${cols.map(([k, l]) => `<th data-k="${k}">${l}${sk === k ? (sd > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
-      <tbody>${rs.map((r) => `<tr data-s="${esc(r.s || "")}" class="${rowCls ? rowCls(r) : ""}">${cols.map(([k, , f]) => `<td>${f ? f(r[k], r) : esc(r[k] ?? "—")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    el.innerHTML = `<table class="t sortable"><thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" class="${txt.has(k) ? "l" : ""}">${l}${sk === k ? (sd > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
+      <tbody>${rs.map((r) => `<tr data-s="${esc(r.s || "")}" class="${rowCls ? rowCls(r) : ""}">${cols.map(([k, , f]) => `<td class="${txt.has(k) ? "l" : ""}">${f ? f(r[k], r) : esc(r[k] ?? "—")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     el.querySelectorAll("th[data-k]").forEach((th) => th.addEventListener("click", () => {
       const k = th.dataset.k;
       sd = sk === k ? -sd : (typeof rows[0]?.[k] === "string" ? 1 : -1);
