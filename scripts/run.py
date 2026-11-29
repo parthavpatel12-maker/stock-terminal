@@ -657,7 +657,10 @@ def deep_phase(members: dict, cikmap: dict, rf: float | None) -> None:
     global rate_hits
     schema = {s: (read_json(tpath(s), {}) or {}).get("schema", 0) for s in members}
     queue = sorted(members, key=lambda s: (schema[s] >= SCHEMA, state["deep"].get(s) or ""))
-    queue = [s for s in queue if schema[s] < SCHEMA or age_hours(state["deep"].get(s)) > DEEP_MAX_AGE_H]
+    fails = state.setdefault("deep_fail", {})
+    # a symbol that failed twice in a row (e.g. delisted after an acquisition) waits 7 days before the next try
+    queue = [s for s in queue if (schema[s] < SCHEMA or age_hours(state["deep"].get(s)) > DEEP_MAX_AGE_H)
+             and not (fails.get(s, {}).get("n", 0) >= 2 and age_hours(fails[s].get("at")) < 24 * 7)]
     budget = min(DEEP_MINUTES, HARD_MINUTES - elapsed_min() - 5)
     log(f"deep: {len(queue)} tickers due; budget {budget:.1f} min")
     if budget <= 1 or not queue:
@@ -694,6 +697,7 @@ def deep_phase(members: dict, cikmap: dict, rf: float | None) -> None:
                 done += 1
                 with lock:
                     state["deep"][s] = now_iso()
+                    state["deep_fail"].pop(s, None)
             except Exception as e:
                 fail += 1
                 if is_rate_limit(e):
@@ -706,6 +710,8 @@ def deep_phase(members: dict, cikmap: dict, rf: float | None) -> None:
                     log(f"deep: {s} failed: {str(e)[:160]}")
                     with lock:  # don't retry a broken symbol every hour
                         state["deep"][s] = (datetime.now(timezone.utc) - timedelta(hours=DEEP_MAX_AGE_H - 6)).isoformat()
+                        f_ = state["deep_fail"].get(s, {})
+                        state["deep_fail"][s] = {"n": f_.get("n", 0) + 1, "at": now_iso()}
             if (done + fail) % 25 == 0:
                 log(f"deep: {done} ok / {fail} failed")
                 write_json(STATE_PATH, state)
