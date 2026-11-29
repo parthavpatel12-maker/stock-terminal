@@ -113,8 +113,8 @@ jobs:
           if [ "$D" -le 5 ] && [ "$H" -ge 13 ] && [ "$H" -lt 21 ]; then S=600; else S=2400; fi
           echo "Next refresh in $((S/60)) minutes"
           sleep "$S"
-          # only one chain: skip if another refresh is already queued or running
+          # only the newest run chains: skip if a newer refresh is already queued or running
           OTHERS=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --limit 20 --json databaseId,status \
-            --jq "[.[] | select(.databaseId != ${{ github.run_id }} and (.status == \"queued\" or .status == \"in_progress\" or .status == \"pending\" or .status == \"waiting\"))] | length")
-          if [ "$OTHERS" != "0" ]; then echo "Another refresh is already scheduled ($OTHERS); not chaining."; exit 0; fi
+            --jq "[.[] | select(.databaseId > ${{ github.run_id }} and (.status == \"queued\" or .status == \"in_progress\" or .status == \"pending\" or .status == \"waiting\"))] | length")
+          if [ "$OTHERS" != "0" ]; then echo "A newer refresh exists ($OTHERS); it will schedule the next one."; exit 0; fi
           gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
