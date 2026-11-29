@@ -86,7 +86,7 @@ async function ECO(el) {
   const fmt = (s, v) => (!isNum(v) ? "—" : s.unit === "%" || s.unit === "pp" ? `${v.toFixed(2)}${s.unit === "%" ? "%" : " pp"}` : s.unit === "K" ? `${fInt(v)}K` : s.unit === "$B" ? `$${fInt(v)}B` : s.unit === "$" ? `$${v.toFixed(2)}` : v >= 1000 ? fInt(v) : v.toFixed(2));
   el.innerHTML = (m ? groups.map((g) => `<div class="section-lbl big">${esc(g.toUpperCase())}</div><div class="grid g4">${m.series.filter((s) => s.group === g).map((s) => {
     const d = isNum(s.value) && isNum(s.prev) ? s.value - s.prev : null;
-    return `<div class="panel eco"><div class="ph"><span>${esc(s.label)}</span><span class="meta"><a href="https://fred.stlouisfed.org/series/${s.id}" target="_blank" rel="noopener">${s.id}</a></span></div><div class="pbody">
+    return `<div class="panel eco"><div class="ph"><span>${esc(s.label)}</span><span class="meta">${s.src && s.src !== "FRED" ? esc(s.src) : `<a href="https://fred.stlouisfed.org/series/${s.id}" target="_blank" rel="noopener">FRED ${s.id}</a>`}</span></div><div class="pbody">
       <div class="eco-v">${fmt(s, s.value)}</div><div class="small">${fDate(s.date)} · prior ${fmt(s, s.prev)} <span class="${cls(d)}">${isNum(d) ? (d > 0 ? "▲" : d < 0 ? "▼" : "") : ""}</span> · a year ago ${fmt(s, s.year_ago)}</div>
       ${sparkSVG(s.series.map((x) => x[1]), { w: 300, h: 44, color: "#ff9f1a", fill: true })}</div></div>`;
   }).join("")}</div>`).join("") : empty("Macro data appears after the first data run.")) +

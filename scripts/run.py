@@ -251,6 +251,10 @@ def stmt(df, rows, n):
     if len(out) < 4:  # banks/insurers use other line items — show everything
         out = [[str(k), str(k), [clean(v) for v in df.loc[k].tolist()]] for k in df.index[:40]]
     out = [r for r in out if any(v is not None for v in r[2])]
+    cols = list(df.columns)
+    keep = [i for i in range(len(cols)) if sum(r[2][i] is not None for r in out) >= max(2, len(out) * 0.4)]
+    out = [[a, b, [v[i] for i in keep]] for a, b, v in out]
+    df = df[[cols[i] for i in keep]]
     return {"cols": [c.strftime("%Y-%m-%d") if hasattr(c, "strftime") else str(c) for c in df.columns], "rows": out}
 
 
@@ -270,7 +274,8 @@ def deep_one(s: str, meta: dict, cik: int | None, rf: float | None) -> None:
 
     tk = yf.Ticker(s)
     info = safe(lambda: tk.info, {}) or {}
-    hist = tk.history(period="5y", interval="1d", auto_adjust=False, actions=True)
+    start = (datetime.now(timezone.utc) - timedelta(days=5 * 365 + 21)).strftime("%Y-%m-%d")
+    hist = tk.history(start=start, interval="1d", auto_adjust=False, actions=True)
     if hist is None or hist.empty:
         raise RuntimeError("no history")
     hist = hist[~hist.index.duplicated()]
@@ -331,7 +336,9 @@ def deep_one(s: str, meta: dict, cik: int | None, rf: float | None) -> None:
     def back(series, years):
         tgt = series.index[-1] - pd.DateOffset(years=years)
         prior = series[series.index <= tgt]
-        return float(prior.iloc[-1]) if len(prior) and (series.index[0] <= tgt + pd.Timedelta(days=10)) else None
+        if len(prior):
+            return float(prior.iloc[-1])
+        return float(series.iloc[0]) if series.index[0] <= tgt + pd.Timedelta(days=7) else None
 
     last = float(a.iloc[-1])
     perf = {}

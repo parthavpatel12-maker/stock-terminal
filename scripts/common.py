@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("DATA_DIR", ROOT / "data"))
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 # SEC asks automated clients to identify themselves.
-SEC_UA = "PT-Terminal github.com/parthavpatel12-maker/stock-terminal parthavpatel12-maker@users.noreply.github.com"
+SEC_UA = os.environ.get("SEC_USER_AGENT", "Parthav Patel parthavpatel12-maker@users.noreply.github.com")
 
 
 def now_iso() -> str:

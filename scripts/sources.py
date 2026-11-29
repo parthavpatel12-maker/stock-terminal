@@ -110,13 +110,15 @@ sec_limiter = RateLimiter(8)
 
 def sec_get(url: str) -> bytes:
     sec_limiter.wait()
-    return http_get(url, headers={"User-Agent": SEC_UA, "Accept-Encoding": "identity"}, timeout=60)
+    host = urllib.parse.urlparse(url).netloc
+    return http_get(url, headers={"User-Agent": SEC_UA, "Accept-Encoding": "identity", "Host": host, "Accept": "application/json, */*"}, timeout=60, retries=1)
 
 
 def build_search_index(universe: dict, force: bool = False) -> dict:
     """Search list of every SEC-registered ticker + ETFs, and a ticker->CIK map. Refreshed weekly."""
     cikmap = read_json(DATA / "sec_cik.json", {})
-    if cikmap and not force and age_hours(read_json(DATA / "search.json", {}).get("generated")) < 24 * 7:
+    prev = read_json(DATA / "search.json", {}) or {}
+    if cikmap and not force and age_hours(prev.get("generated")) < 24 * 7 and len(prev.get("rows", [])) > 3000:
         return cikmap
     rows, cikmap = [], {}
     try:
@@ -134,9 +136,30 @@ def build_search_index(universe: dict, force: bool = False) -> dict:
         print(f"search: {len(rows)} SEC tickers")
     except Exception as e:
         print(f"search: SEC tickers failed: {e}")
-        old = read_json(DATA / "search.json", {})
-        rows = old.get("rows", [])
+    if len(rows) < 3000:  # fallback / complement: Nasdaq Trader symbol directory (all US-listed stocks & ETFs)
+        have = {r[0] for r in rows}
+        for url, tcol, ncol, ecol in (("https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt", "Symbol", "Security Name", None),
+                                      ("https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt", "ACT Symbol", "Security Name", "Exchange")):
+            try:
+                text = http_get(url, timeout=30).decode("utf-8", "ignore")
+                for r in csv.DictReader(io.StringIO(text), delimiter="|"):
+                    t = _norm((r.get(tcol) or "").replace("$", "-P"))
+                    if not t or t in have or r.get("Test Issue") == "Y" or "File Creation" in t:
+                        continue
+                    nm = (r.get(ncol) or "").split(" - ")[0].strip()
+                    ex = {"N": "NYSE", "A": "NYSE American", "P": "NYSEArca", "Z": "CBOE", "V": "IEX"}.get(r.get(ecol) or "", "Nasdaq")
+                    rows.append([t, nm, "ETF" if r.get("ETF") == "Y" else ex])
+                    have.add(t)
+                print(f"search: +nasdaqtrader {url.rsplit('/', 1)[-1]} → {len(rows)} rows")
+            except Exception as e:
+                print(f"search: nasdaqtrader failed: {e}")
+    if not rows:
+        rows = (read_json(DATA / "search.json", {}) or {}).get("rows", [])
     have = {r[0] for r in rows}
+    for s_, m in universe["members"].items():
+        if s_ not in have and m.get("n"):
+            rows.append([s_, m["n"], "ETF" if m.get("t") == "ETF" else ""])
+            have.add(s_)
     for s, n in ETFS.items():
         if s not in have:
             rows.append([s, n, "ETF"])
@@ -369,43 +392,122 @@ MACRO = [  # id, label, transform, unit, group, good direction (for colour only)
 ]
 
 
+def _fred_series(sid: str, start) -> list[tuple]:
+    text = http_get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={start}", timeout=15, retries=0,
+                    headers={"Accept": "text/csv,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9"}).decode()
+    pts = []
+    for r in csv.DictReader(io.StringIO(text)):
+        try:
+            pts.append((r.get("observation_date") or r.get("DATE"), float(r[sid])))
+        except (TypeError, ValueError, KeyError):
+            pass
+    return pts
+
+
+BLS_MAP = {  # FRED id -> BLS series id (official BLS public API v1, no key)
+    "CPIAUCSL": "CUSR0000SA0", "CPILFESL": "CUSR0000SA0L1E", "UNRATE": "LNS14000000", "PAYEMS": "CES0000000001",
+}
+YAHOO_MAP = {"VIXCLS": "^VIX", "DTWEXBGS": "DX-Y.NYB", "DCOILWTICO": "CL=F"}
+YAHOO_LABEL = {"DTWEXBGS": "U.S. dollar index (DXY)", "DCOILWTICO": "WTI crude oil (front-month future)"}
+
+
+def _bls_series(ids: list[str]) -> dict:
+    now = datetime.now(timezone.utc).year
+    body = json.dumps({"seriesid": ids, "startyear": str(now - 6), "endyear": str(now)}).encode()
+    import urllib.request
+
+    req = urllib.request.Request("https://api.bls.gov/publicAPI/v1/timeseries/data/", data=body,
+                                 headers={"Content-Type": "application/json", "User-Agent": "PT-Terminal research"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        j = json.loads(r.read())
+    out = {}
+    for ser in (j.get("Results") or {}).get("series", []):
+        pts = []
+        for d in ser.get("data", []):
+            if d.get("period", "").startswith("M") and d["period"] != "M13":
+                try:
+                    pts.append((f"{d['year']}-{d['period'][1:]}-01", float(d["value"])))
+                except ValueError:
+                    pass
+        out[ser["seriesID"]] = sorted(pts)
+    return out
+
+
+def _yahoo_series(sym: str, start) -> list[tuple]:
+    import yfinance as yf
+
+    h = yf.Ticker(sym).history(start=str(start), interval="1d", auto_adjust=False)
+    c = h["Close"].dropna()
+    return [(d.strftime("%Y-%m-%d"), float(v)) for d, v in c.items()]
+
+
 def build_macro() -> dict:
     start = (datetime.now(timezone.utc) - timedelta(days=365 * 6)).date()
+    raw: dict[str, list] = {}
+    src = {}
+    fred_ok = True
+    fails = 0
+    for sid, *_ in MACRO:
+        if not fred_ok:
+            break
+        try:
+            raw[sid] = _fred_series(sid, start)
+            src[sid] = "FRED"
+        except Exception as e:
+            fails += 1
+            print(f"macro {sid} via FRED failed: {e}")
+            if fails >= 2 and len(raw) == 0:
+                fred_ok = False
+                print("macro: FRED unreachable from this runner; using BLS, Yahoo and Treasury instead")
+    # fallbacks for anything missing
+    missing_bls = [BLS_MAP[k] for k in BLS_MAP if k not in raw]
+    if missing_bls:
+        try:
+            got = _bls_series(missing_bls)
+            for fid, bid in BLS_MAP.items():
+                if got.get(bid):
+                    raw[fid], src[fid] = got[bid], "BLS"
+        except Exception as e:
+            print(f"macro: BLS failed: {e}")
+    for fid, ysym in YAHOO_MAP.items():
+        if fid not in raw:
+            try:
+                raw[fid], src[fid] = _yahoo_series(ysym, start), "Yahoo Finance"
+            except Exception as e:
+                print(f"macro: Yahoo {ysym} failed: {e}")
+    yl = read_json(DATA / "yields.json", {}) or {}
+    hist = yl.get("history") or {}
+    for fid, key in (("DGS2", "2Y"), ("DGS10", "10Y")):
+        if fid not in raw and hist.get(key):
+            raw[fid], src[fid] = [(d, v) for d, v in hist[key] if v is not None], "U.S. Treasury"
+    if "T10Y2Y" not in raw and hist.get("10Y") and hist.get("2Y"):
+        m2 = dict(hist["2Y"])
+        raw["T10Y2Y"] = [(d, v - m2[d]) for d, v in hist["10Y"] if v is not None and m2.get(d) is not None]
+        src["T10Y2Y"] = "U.S. Treasury"
+
     out = []
     for sid, label, tf, unit, group in MACRO:
-        try:
-            text = http_get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={start}").decode()
-            pts = []
-            for r in csv.DictReader(io.StringIO(text)):
-                d = r.get("observation_date") or r.get("DATE")
-                try:
-                    pts.append((d, float(r[sid])))
-                except (TypeError, ValueError, KeyError):
-                    pass
-            if not pts:
-                continue
-            if tf in ("yoy", "diff"):
-                # infer frequency: monthly series -> 12 lags; weekly -> 52; quarterly -> 4
-                gap = _days(pts[-2][0], pts[-1][0]) if len(pts) > 1 else 30
-                lag = 12 if 25 <= gap <= 35 else 52 if gap <= 8 else 4 if gap >= 80 else 12
-                if tf == "diff":
-                    lag = 1
-                ser = [(pts[i][0], (pts[i][1] / pts[i - lag][1] - 1) * 100 if tf == "yoy" else pts[i][1] - pts[i - lag][1])
-                       for i in range(lag, len(pts))]
-            else:
-                ser = pts
-            if sid == "WALCL":
-                ser = [(d, v / 1000) for d, v in ser]
-            if not ser:
-                continue
-            last, prev = ser[-1], ser[-2] if len(ser) > 1 else None
-            yr = next((v for d, v in reversed(ser) if _days(d, last[0]) >= 360), None)
-            out.append({"id": sid, "label": label, "unit": unit, "group": group, "date": last[0], "value": last[1],
-                        "prev": prev[1] if prev else None, "year_ago": yr,
-                        "series": [[d, round(v, 4)] for d, v in ser[-260:]]})
-        except Exception as e:
-            print(f"macro {sid} failed: {e}")
-    return {"generated": now_iso(), "source": "Federal Reserve Bank of St. Louis (FRED)", "series": out}
+        pts = raw.get(sid)
+        if not pts or len(pts) < 2:
+            continue
+        if tf in ("yoy", "diff"):
+            gap = _days(pts[-2][0], pts[-1][0])
+            lag = 1 if tf == "diff" else 12 if 25 <= gap <= 35 else 52 if gap <= 8 else 4 if gap >= 80 else 12
+            ser = [(pts[i][0], (pts[i][1] / pts[i - lag][1] - 1) * 100 if tf == "yoy" else pts[i][1] - pts[i - lag][1])
+                   for i in range(lag, len(pts))]
+        else:
+            ser = pts
+        if sid == "WALCL":
+            ser = [(d, v / 1000) for d, v in ser]
+        if not ser:
+            continue
+        last, prev = ser[-1], ser[-2] if len(ser) > 1 else None
+        yr = next((v for d, v in reversed(ser) if _days(d, last[0]) >= 360), None)
+        out.append({"id": sid, "label": YAHOO_LABEL.get(sid, label) if src.get(sid) == "Yahoo Finance" else label,
+                    "unit": unit, "group": group, "date": last[0], "value": last[1], "prev": prev[1] if prev else None,
+                    "year_ago": yr, "src": src.get(sid), "series": [[d, round(v, 4)] for d, v in ser[-260:]]})
+    srcs = sorted({x["src"] for x in out if x.get("src")})
+    return {"generated": now_iso(), "source": ", ".join(srcs) or "FRED", "series": out}
 
 
 # ------------------------------------------------------------------ news

@@ -345,7 +345,7 @@ function secTable(s) {
 
 function yahooTable(st) {
   if (!st?.cols?.length) return empty("Not available.");
-  const idx = [...st.cols.keys()].reverse();
+  const idx = [...st.cols.keys()].reverse().filter((i) => st.rows.filter((r) => isNum(r[2][i])).length >= Math.max(2, st.rows.length * 0.4));
   return `<table class="t fa"><thead><tr><th>USD</th>${idx.map((i) => `<th>${st.cols[i].length === 10 ? fDate(st.cols[i], { month: "short", year: "numeric" }) : esc(st.cols[i])}</th>`).join("")}</tr></thead><tbody>
     ${st.rows.map(([label, key, vals]) => `<tr class="${/Revenue|Net Income|Free Cash Flow|Total Assets|Operating Income|Diluted EPS/.test(key) ? "hl" : ""}"><td>${esc(label)}</td>${idx.map((i) => `<td class="${isNum(vals[i]) && vals[i] < 0 ? "down" : ""}">${fmtLine(key, vals[i])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
