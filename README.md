@@ -1,45 +1,63 @@
-# PT Terminal — a free, Bloomberg-style market terminal
+# PT Terminal: a free, Bloomberg-style market terminal
 
-**Live site → https://parthavpatel12-maker.github.io/stock-terminal/**
+**Live → https://parthavpatel12-maker.github.io/stock-terminal/**
 
-Type a ticker such as `AAPL`, `NVDA`, `GOLD`, `SILVER`, `EURUSD` or `BTC` and press Enter. The site is static and runs on GitHub Pages and GitHub Actions. It needs no server or paid API, and running it costs **$0**.
+Type a ticker, a **company name** (`apple`, `nvidia`, `berkshire`) or an asset (`GOLD`, `SILVER`, `OIL`, `EURUSD`, `USDINR`, `BTC`, `VIX`) and press Enter.
+Bloomberg-style commands work too: `AAPL ANR`, `NVDA US Equity FA <GO>`, `WEI`, `ECO`, `GC`.
+Running it costs **$0**: no servers, no paid APIs, just GitHub Pages and Actions.
 
-## What you get
+## Functions
 
-| Panel | What it shows | Source |
-|---|---|---|
-| Live quote + chart | Streaming price, candles, MA ribbon, RSI | TradingView widgets |
-| Live technical gauge | Buy/Sell rating from ~26 moving averages and oscillators (1m to 1M intervals) | TradingView |
-| **Signal verdict** | Bullish/Bearish verdict with the exact rule breakdown: price vs 50- and 200-day MA, golden/death cross, RSI, MACD, momentum, 52-week range, analyst consensus, upside to target, forward vs trailing P/E | computed hourly from Yahoo Finance data |
-| Key stats & valuation | P/E, forward P/E, PEG, EV/EBITDA, P/B, P/S, margins, ROE, beta, dividend yield, 50/200-day MA | Yahoo Finance (yfinance) |
-| Analyst consensus | Buy/Hold/Sell mix, 4-month trend, low/mean/median/high price targets | Yahoo Finance |
-| Income statement | Annual revenue → EPS with YoY growth and margins | Yahoo Finance |
-| Options chain | Every strike, calls and puts for the nearest 4 expirations, with ITM shading, ATM IV, put/call ratios and max pain | Yahoo Finance |
-| News | 50 latest headlines | Google News RSS + Yahoo |
-| FX & Metals | Gold, silver, platinum, copper, oil, forex cross rates, forex heat map | TradingView |
-| Rates | U.S. Treasury yield curve (now vs 1M vs 1Y), 10Y−2Y and 10Y−3M spreads | U.S. Treasury (FRED fallback) |
-| Markets / Heatmap / Screener / Calendar | Global indices, futures, bonds, movers, S&P 500 and crypto heatmaps, screener, economic calendar | TradingView |
+| Security | What it shows |
+|---|---|
+| **DES** | Overview: live quote and chart, signal verdict with full rule breakdown, key stats and valuation, analyst snapshot, executives, events, 1W–5Y returns, news |
+| **GP** | Live chart (5Y weekly by default) plus a 5-year price or % vs S&P 500 chart, risk stats (CAGR, volatility, Sharpe, max drawdown, beta), calendar-year returns, monthly OHLC (HP) |
+| **FA** | **Official SEC 10-K figures** (up to 6 fiscal years: income, cash flow, balance sheet, margins, growth, CAGR), Yahoo annual and quarterly statements, revenue/NI/FCF chart, **DCF calculator** with sensitivity table |
+| **ANR** | Consensus, price targets, **each Wall Street firm's latest rating and target** (Goldman, Morgan Stanley, JPMorgan, BofA and others highlighted), 90-day upgrade/downgrade momentum, full history |
+| **EE** | Next earnings date, EPS and revenue consensus, surprise history chart, estimate trend and revisions |
+| **HDS** | Institutional and fund holders, insider transactions (Form 4), short interest |
+| **DVD** | Dividend yield, payout, growth, 5-year payment history, splits |
+| **RV** | Peer table (same GICS sub-industry) with percentile ranks on valuation, margins, growth, momentum and Street upside |
+| **OMON** | Full options chain, expected move by expiry, volatility smile, put/call ratios, max pain |
+| **CN** | 50 latest headlines plus a live news feed |
+
+| Market | |
+|---|---|
+| **WEI** | World indices, futures, bonds, FX, crypto · S&P 500 breadth (advancers, % above 50/200-day) · sector performance |
+| **TOP** | Top news by topic: markets, Fed, economy, earnings, tech/AI, commodities, FX, crypto, M&A |
+| **MOST** | Gainers, losers, most active |
+| **ECO** | 23 macro indicators from FRED (CPI, core PCE, payrolls, unemployment, GDP, claims, VIX, HY spreads, dollar, Fed balance sheet, M2…) plus an economic calendar |
+| **EARN** | Earnings calendar with consensus EPS and beat record |
+| **GC** | Treasury yield curve (now, 1M ago, 1Y ago) and 10Y−2Y / 10Y−3M spreads |
+| **FX** | Gold, silver, platinum, copper, oil, forex cross rates, currency heat map, gold/silver ratio |
+| **IMAP** | S&P 500, ETF and crypto heatmaps |
+| **EQS** | Screener over ~650 securities with presets (value, growth, quality, income, momentum, oversold, Street favorites, reporting soon) |
+| **PORT** | Portfolio tracker: P/L, weights, sector allocation, weighted beta, dividend income, upcoming earnings (saved in your browser) |
+| **MY** | Your starred list |
+
+**✦ Ask Claude** on any security copies a structured research brief (valuation, margins, returns, analyst actions, SEC revenue history, headlines) and opens Claude so you can ask follow-up questions.
 
 ## How it works
 
 ```
-GitHub Actions (hourly on market days, free) ──► scripts/fetch_data.py ──► data/*.json
-                                                                              │
-Browser ──► index.html + assets/app.js ──► reads data/*.json + embeds TradingView live widgets
+GitHub Actions, hourly (free) ─► scripts/run.py
+   FAST   : daily bars for all ~650 tickers → price, change, technicals, signals
+   OPTIONS: most-active chains refresh hourly while the market is open
+   DEEP   : rolling, time-budgeted refresh of the stalest tickers (each ≤ ~20h old):
+            5Y history, Yahoo statements, SEC 10-K XBRL, analyst actions by firm, estimates,
+            holders, insiders, dividends, ETF holdings, news, options
+   MARKET : Treasury curve, FRED macro, Google News topics, breadth/sectors, earnings calendar
+   data/ persists between runs (actions/cache) → deployed with the site to GitHub Pages
+
+Browser ─► index.html + assets/js/* (ES modules) ─► data/*.json + TradingView live widgets
 ```
 
-* Tickers in [`watchlist.txt`](watchlist.txt) get the full package (signals, options, analyst targets, income statement, 50 headlines).
-* **Every other ticker** still gets the live quote, chart, technical gauge, fundamentals, profile and news widgets.
-* Optional: paste a free [Finnhub](https://finnhub.io/register) key in ⚙ Settings to add analyst ratings, key metrics and recent headlines for tickers that aren't on the watchlist. The key stays in your browser.
+Coverage: S&P 500 + Nasdaq-100 + ~60 ETFs + [`watchlist.txt`](watchlist.txt). Any other ticker still gets live TradingView panels. Name search covers every SEC-registered company.
 
-## Add a ticker
+## Data sources
 
-Edit `watchlist.txt` on GitHub, add one symbol per line in Yahoo format (for example `BRK-B` or `RELIANCE.NS`), and commit. The workflow redeploys automatically.
-
-## Keyboard
-
-`/` focuses the command bar · `1`–`8` switch views · type `watch`, `fx`, `rates` or `heatmap` as commands.
+TradingView widgets (live) · Yahoo Finance via [yfinance](https://github.com/ranaroussi/yfinance) · SEC EDGAR XBRL company facts · U.S. Treasury · FRED (St. Louis Fed) · Google News RSS · optional Finnhub (your own free key, kept in your browser).
 
 ## Disclaimer
 
-For education and research only. This is **not investment advice**. Signal verdicts are mechanical rule counts. Quotes may be delayed under exchange rules. Data comes from third-party free sources and comes with no guarantee.
+For education and research only. This is **not investment advice**. Verdicts are mechanical rule counts and DCF values are rough models. Free data can be delayed or wrong, so verify before you trade.

@@ -1,33 +1,43 @@
-name: Update data & deploy site
+name: Refresh data & deploy
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      deep_minutes:
+        description: "Minutes to spend on the deep (fundamentals) refresh"
+        default: "22"
   schedule:
-    # Hourly while US markets are open (Mon–Fri, ~9:15am–5:15pm New York)
-    - cron: "17 13-21 * * 1-5"
-    # Once overnight every day (fundamentals, yields, news)
-    - cron: "41 4 * * *"
+    # every hour, every day (quotes refresh for all ~600 tickers; fundamentals roll through in batches)
+    - cron: "23 * * * *"
 
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 
 concurrency:
-  group: pages
+  group: data
   cancel-in-progress: false
 
 jobs:
   build-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 58
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Restore data cache
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: data-v2-${{ github.run_id }}
+          restore-keys: data-v2-
 
       - uses: actions/setup-python@v5
         with:
@@ -38,16 +48,39 @@ jobs:
       - name: Install dependencies
         run: pip install -r scripts/requirements.txt
 
-      - name: Fetch free market data
+      - name: Refresh market data
+        timeout-minutes: 44
+        continue-on-error: true
+        working-directory: scripts
         env:
-          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-        run: python scripts/fetch_data.py
+          # code pushes deploy quickly; scheduled runs do the heavy lifting
+          DEEP_MINUTES: ${{ github.event_name == 'push' && '5' || inputs.deep_minutes || '22' }}
+        run: python run.py
+
+      - name: Save data cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: data-v2-${{ github.run_id }}
+
+      - name: Prune old data caches
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --key data-v2- --sort created_at --order desc --limit 100 --json id --jq '.[3:][].id' \
+            | xargs -r -n1 gh cache delete --repo "$GITHUB_REPOSITORY"
 
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp -r index.html assets data watchlist.txt _site/
+          cp -r index.html assets watchlist.txt _site/
+          mkdir -p _site/data && cp -r data/. _site/data/ 2>/dev/null || true
+          rm -f _site/data/state.json _site/data/sec_cik.json
           touch _site/.nojekyll
+          du -sh _site _site/data || true
 
       - uses: actions/configure-pages@v5
 

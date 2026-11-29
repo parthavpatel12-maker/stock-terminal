@@ -1,64 +1,47 @@
-# Tickers that get the full free data package every hour:
-# options chains, analyst targets, 5-yr income statement, 50 headlines, signal verdict.
-# Add or remove one ticker per line (Yahoo Finance symbols, e.g. BRK-B). Commit to update.
-# Any other ticker still works on the site with live TradingView data.
+# EXTRA tickers that get the full data package (signals, SEC financials, bank-by-bank ratings,
+# estimates, holders, dividends, options, news). The S&P 500, Nasdaq-100 and ~60 major ETFs
+# (SPY, QQQ, GLD, SLV, TLT, sector SPDRs, bitcoin ETFs…) are included automatically.
+# One Yahoo Finance symbol per line (BRK-B style). Commit the file and it fills in on the next hourly run.
 
-# Mega-cap tech
-AAPL
-MSFT
-NVDA
-AMZN
-GOOGL
-META
-TSLA
-AVGO
-ORCL
-AMD
-NFLX
-CRM
-ADBE
-INTC
-PLTR
-UBER
+# Popular growth / retail favorites
+MSTR
+RIVN
+LCID
+SOFI
+RDDT
+SNOW
+NET
+RBLX
+AFRM
+UPST
+IONQ
+RKLB
+CVNA
+ROKU
+PINS
+SNAP
+DKNG
+NU
+SE
+CPNG
+SHOP
+SPOT
+U
 
-# Finance
-BRK-B
-JPM
-V
-MA
-BAC
-GS
-COIN
+# Large foreign companies (ADRs)
+TSM
+BABA
+NVO
+SONY
+TM
+SAP
+TCEHY
+BHP
+RIO
 
-# Healthcare
-LLY
-UNH
-JNJ
-ABBV
-MRK
-PFE
-
-# Consumer & industrial
-WMT
-COST
-HD
-PG
-KO
-PEP
-MCD
-NKE
-DIS
-BA
-
-# Energy
-XOM
-CVX
-
-# ETFs (indices, gold, silver, bonds)
-SPY
-QQQ
-DIA
-IWM
-GLD
-SLV
-TLT
+# India ADRs
+INFY
+HDB
+IBN
+WIT
+RDY
