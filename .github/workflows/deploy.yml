@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 58
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -94,12 +94,22 @@ jobs:
 
       - id: deployment
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Wait before retrying deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
 
   # GitHub's cron can be delayed or skipped on new repos, so each run also schedules the next one.
   # (Events created with GITHUB_TOKEN may trigger workflow_dispatch; concurrency keeps at most one queued.)
   schedule-next:
     needs: build-deploy
-    if: needs.build-deploy.result == 'success' && github.ref == 'refs/heads/main'
+    # keep the refresh chain alive even if a run hit a temporary GitHub error
+    if: always() && needs.build-deploy.result != 'cancelled' && needs.build-deploy.result != 'skipped' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
