@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PT Terminal — Free Stock, Forex, Gold & Silver Terminal</title>
+<meta name="description" content="A free, open-source Bloomberg-style market terminal: live prices, valuations, signal verdicts, analyst targets, income statements, news, options chains, yield curve, forex, gold and silver.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23000'/><path d='M20 70 L40 45 L55 58 L80 28' stroke='%23ff9f1a' stroke-width='10' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="#/AAPL" title="Home">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M12 74 L38 44 L56 60 L88 24" /></svg>
+    <span><b>PT</b>&nbsp;TERMINAL</span>
+  </a>
+  <form id="cmd" class="cmd" autocomplete="off">
+    <span class="prompt">&gt;</span>
+    <input id="cmdInput" list="symList" spellcheck="false" placeholder="Type a ticker — AAPL, NVDA, GOLD, SILVER, EURUSD, BTC …  then Enter" aria-label="Ticker or command">
+    <datalist id="symList"></datalist>
+    <button type="submit">GO&nbsp;›</button>
+  </form>
+  <div class="clock">
+    <span id="mktStatus" class="mkt"></span>
+    <span id="nyTime" class="ny"></span>
+  </div>
+  <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+</header>
+
+<div id="tape" class="tape"></div>
+
+<nav class="fkeys" id="fkeys">
+  <button data-view="equity"><kbd>1</kbd>EQUITY</button>
+  <button data-view="watch"><kbd>2</kbd>WATCHLIST</button>
+  <button data-view="markets"><kbd>3</kbd>MARKETS</button>
+  <button data-view="fx"><kbd>4</kbd>FX&nbsp;&amp;&nbsp;METALS</button>
+  <button data-view="rates"><kbd>5</kbd>RATES</button>
+  <button data-view="heatmap"><kbd>6</kbd>HEATMAP</button>
+  <button data-view="screener"><kbd>7</kbd>SCREENER</button>
+  <button data-view="calendar"><kbd>8</kbd>CALENDAR</button>
+  <span class="updated" id="dataUpdated"></span>
+</nav>
+
+<main>
+  <!-- ============================ EQUITY ============================ -->
+  <section id="view-equity" class="view">
+    <div class="sym-head">
+      <div id="w-syminfo" class="tvbox syminfo"></div>
+    </div>
+    <div id="assetNote" class="asset-note hidden"></div>
+
+    <div class="grid">
+      <div class="panel span2">
+        <div class="ph"><span>CHART</span><span class="meta">live · TradingView</span></div>
+        <div id="w-chart" class="tvbox h-chart"></div>
+      </div>
+      <div class="panel col">
+        <div class="ph"><span>SIGNAL VERDICT</span><span class="meta" id="verdictMeta"></span></div>
+        <div id="verdict" class="pbody"></div>
+      </div>
+
+      <div class="panel">
+        <div class="ph"><span>LIVE TECHNICAL GAUGE</span><span class="meta">MAs + oscillators</span></div>
+        <div id="w-tech" class="tvbox h-tech"></div>
+      </div>
+      <div class="panel eq-only">
+        <div class="ph"><span>KEY STATS &amp; VALUATION</span><span class="meta" id="statsMeta"></span></div>
+        <div id="stats" class="pbody"></div>
+      </div>
+      <div class="panel eq-only">
+        <div class="ph"><span>ANALYST CONSENSUS</span><span class="meta" id="analystMeta"></span></div>
+        <div id="analyst" class="pbody"></div>
+      </div>
+
+      <div class="panel span2 eq-only">
+        <div class="ph"><span>INCOME STATEMENT · ANNUAL</span><span class="meta" id="incomeMeta"></span></div>
+        <div id="income" class="pbody scroll-x"></div>
+      </div>
+      <div class="panel eq-only">
+        <div class="ph"><span>FUNDAMENTALS</span><span class="meta">live · TradingView</span></div>
+        <div id="w-fund" class="tvbox h-fund"></div>
+      </div>
+
+      <div class="panel span3 eq-only">
+        <div class="ph"><span>OPTIONS CHAIN</span><span class="meta" id="optMeta"></span></div>
+        <div id="options" class="pbody"></div>
+      </div>
+
+      <div class="panel span2">
+        <div class="ph"><span>NEWS</span><span class="meta" id="newsMeta"></span></div>
+        <div id="news" class="pbody news"></div>
+      </div>
+      <div class="panel eq-only">
+        <div class="ph"><span>COMPANY PROFILE</span><span class="meta">TradingView</span></div>
+        <div id="w-profile" class="tvbox h-profile"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ WATCHLIST ============================ -->
+  <section id="view-watch" class="view hidden">
+    <div class="panel">
+      <div class="ph"><span>WATCHLIST · FULL DATA PACKAGE</span>
+        <span class="meta"><input id="watchFilter" class="mini-input" placeholder="filter…" aria-label="Filter watchlist"></span></div>
+      <div id="watch" class="pbody scroll-x"></div>
+    </div>
+  </section>
+
+  <!-- ============================ MARKETS ============================ -->
+  <section id="view-markets" class="view hidden">
+    <div class="grid">
+      <div class="panel span2"><div class="ph"><span>GLOBAL MARKETS</span><span class="meta">indices · futures · bonds · forex · crypto</span></div><div id="w-overview" class="tvbox h-600"></div></div>
+      <div class="panel"><div class="ph"><span>US MOVERS</span><span class="meta">gainers · losers · active</span></div><div id="w-hot" class="tvbox h-600"></div></div>
+      <div class="panel span2"><div class="ph"><span>TOP STORIES</span></div><div id="w-marketnews" class="tvbox h-500"></div></div>
+      <div class="panel"><div class="ph"><span>CRYPTO</span></div><div id="w-crypto" class="tvbox h-500"></div></div>
+    </div>
+  </section>
+
+  <!-- ============================ FX & METALS ============================ -->
+  <section id="view-fx" class="view hidden">
+    <div class="grid g4" id="metalCards"></div>
+    <div class="grid">
+      <div class="panel span2"><div class="ph"><span>FOREX CROSS RATES</span></div><div id="w-fxcross" class="tvbox h-420"></div></div>
+      <div class="panel"><div class="ph"><span>FX MAJORS &amp; METALS</span></div><div id="w-fxover" class="tvbox h-420"></div></div>
+      <div class="panel span3"><div class="ph"><span>FOREX HEAT MAP</span><span class="meta">% change vs each currency</span></div><div id="w-fxheat" class="tvbox h-420"></div></div>
+    </div>
+  </section>
+
+  <!-- ============================ RATES ============================ -->
+  <section id="view-rates" class="view hidden">
+    <div class="grid">
+      <div class="panel span2">
+        <div class="ph"><span>U.S. TREASURY YIELD CURVE</span><span class="meta" id="ycMeta"></span></div>
+        <div class="pbody"><div class="chartwrap h-380"><canvas id="ycChart"></canvas></div></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><span>CURVE TABLE</span><span class="meta">change in basis points</span></div>
+        <div id="ycTable" class="pbody"></div>
+      </div>
+      <div class="panel span2">
+        <div class="ph"><span>CURVE SPREADS · 1 YEAR</span><span class="meta">below 0 = inverted</span></div>
+        <div class="pbody"><div class="chartwrap h-300"><canvas id="spreadChart"></canvas></div></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><span>READING THE CURVE</span></div>
+        <div id="ycRead" class="pbody small"></div>
+      </div>
+    </div>
+    <div class="grid g4" id="rateCards"></div>
+  </section>
+
+  <!-- ============================ HEATMAP ============================ -->
+  <section id="view-heatmap" class="view hidden">
+    <div class="panel"><div class="ph"><span>S&amp;P 500 HEATMAP</span><span class="meta">size = market cap · color = % change</span></div><div id="w-heat" class="tvbox h-720"></div></div>
+    <div class="panel" style="margin-top:8px"><div class="ph"><span>CRYPTO HEATMAP</span></div><div id="w-cheat" class="tvbox h-500"></div></div>
+  </section>
+
+  <!-- ============================ SCREENER ============================ -->
+  <section id="view-screener" class="view hidden">
+    <div class="panel"><div class="ph"><span>US STOCK SCREENER</span></div><div id="w-screener" class="tvbox h-760"></div></div>
+  </section>
+
+  <!-- ============================ CALENDAR ============================ -->
+  <section id="view-calendar" class="view hidden">
+    <div class="panel"><div class="ph"><span>ECONOMIC CALENDAR</span><span class="meta">CPI · jobs · Fed · GDP</span></div><div id="w-events" class="tvbox h-760"></div></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div>
+    <b>PT Terminal</b> is free and open source. Live quotes, charts and gauges come from <a href="https://www.tradingview.com/widget/" target="_blank" rel="noopener">TradingView widgets</a>. Options, analyst targets, income statements and signals come from Yahoo Finance (via the open-source <a href="https://github.com/ranaroussi/yfinance" target="_blank" rel="noopener">yfinance</a> library) and are refreshed hourly on market days. Headlines come from Google News, and yields from the U.S. Treasury.
+    Quotes may be delayed by exchange rules.
+  </div>
+  <div class="disclaimer">For education and research only. This is not investment advice. Signal verdicts are mechanical rule counts, not recommendations. Do your own research.</div>
+  <div class="foot-links"><a href="https://github.com/parthavpatel12-maker/stock-terminal" target="_blank" rel="noopener">Source on GitHub</a> · <a href="watchlist.txt" target="_blank">Watchlist</a></div>
+</footer>
+
+<dialog id="settings" class="dlg">
+  <form method="dialog">
+    <h3>Settings</h3>
+    <label>Default ticker
+      <input id="setDefault" placeholder="AAPL">
+    </label>
+    <label>Finnhub API key <span class="opt">(optional, free)</span>
+      <input id="setFinnhub" placeholder="paste key — stays in this browser only">
+    </label>
+    <p class="small">The terminal works without a key. A free key from <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io</a> adds analyst ratings, key metrics and recent headlines for tickers that are <i>not</i> in the hourly watchlist. The key is saved only in this browser's local storage and is never uploaded.</p>
+    <div class="dlg-actions">
+      <button value="cancel" class="ghost">Cancel</button>
+      <button id="setSave" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+</body>
+</html>

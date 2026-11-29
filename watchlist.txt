@@ -1,0 +1,64 @@
+# Tickers that get the full free data package every hour:
+# options chains, analyst targets, 5-yr income statement, 50 headlines, signal verdict.
+# Add or remove one ticker per line (Yahoo Finance symbols, e.g. BRK-B). Commit to update.
+# Any other ticker still works on the site with live TradingView data.
+
+# Mega-cap tech
+AAPL
+MSFT
+NVDA
+AMZN
+GOOGL
+META
+TSLA
+AVGO
+ORCL
+AMD
+NFLX
+CRM
+ADBE
+INTC
+PLTR
+UBER
+
+# Finance
+BRK-B
+JPM
+V
+MA
+BAC
+GS
+COIN
+
+# Healthcare
+LLY
+UNH
+JNJ
+ABBV
+MRK
+PFE
+
+# Consumer & industrial
+WMT
+COST
+HD
+PG
+KO
+PEP
+MCD
+NKE
+DIS
+BA
+
+# Energy
+XOM
+CVX
+
+# ETFs (indices, gold, silver, bonds)
+SPY
+QQQ
+DIA
+IWM
+GLD
+SLV
+TLT
