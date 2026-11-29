@@ -346,7 +346,7 @@ async function HELP(el) {
     ["OMON", "Options monitor: full chain, expected move by expiry, volatility smile, put/call ratios, max pain"], ["CN", "Company news: 50 latest headlines plus a live feed"]];
   const glob = [["WEI", "World equity indices, futures, bonds, FX and crypto, plus S&P 500 breadth and sector performance"], ["TOP", "Top news by topic: markets, Fed, economy, earnings, tech, commodities, FX, crypto, deals"],
     ["MOST", "Biggest gainers, losers and most active stocks"], ["ECO", "Economic dashboard (FRED: inflation, jobs, GDP, rates, credit, dollar) plus the economic calendar"], ["EARN", "Earnings calendar"],
-    ["GC", "Treasury yield curve and spreads"], ["FX", "Forex, gold, silver, platinum, copper, oil"], ["IMAP", "Heatmaps"], ["EQS", "Equity screener with presets"], ["PORT", "Portfolio tracker"], ["MY", "Your starred list"]];
+    ["GC", "Treasury yield curve and spreads"], ["FX", "Forex, gold, silver, platinum, copper, oil"], ["IMAP", "Heatmaps"], ["EQS", "Equity screener with presets"], ["STRAT", "Strategies: swing alerts (EBSC, GRC) with paper outcomes, business quality and DCF valuation ranges, and the full evidence and track record"], ["PORT", "Portfolio tracker"], ["MY", "Your starred list"]];
   el.innerHTML = `<div class="grid"><div class="panel span2"><div class="ph"><span>HOW TO USE THE COMMAND LINE</span></div><div class="pbody help">
       <p>Type a <b>ticker</b> (AAPL), a <b>company name</b> (apple, nvidia, berkshire) or an <b>asset</b> (GOLD, SILVER, OIL, EURUSD, USDINR, BTC, SPX, VIX), then press <kbd>Enter</kbd>. Bloomberg-style commands work too:</p>
       <pre>AAPL            → Apple, overview (DES)

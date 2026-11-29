@@ -37,6 +37,27 @@ Running it costs **$0**: no servers, no paid APIs, just GitHub Pages and Actions
 
 **✦ Ask Claude** on any security copies a structured research brief (valuation, margins, returns, analyst actions, SEC revenue history, headlines) and opens Claude so you can ask follow-up questions.
 
+## Strategies (#/STRAT)
+
+Decision support only. Nothing connects to a broker; every alert is paper-traded and you make every decision.
+
+| View | What it shows |
+|---|---|
+| **Swing opportunities** | Live alerts from two frozen rule sets. **EBSC v1**: an S&P 500 earnings beat confirmed by a positive sector-relative return in the first full session; paper entry at the next open, exit at the 10th session's close, 10 bps a side. **GRC v1**: full-year guidance raises detected in headlines by fixed regular expressions, with the same confirmation and exit. Each card shows the published time, when our system first saw it, entry/exit rules, marked paper P/L and the historical estimate. Probabilities stay hidden unless a model passes the predeclared test. |
+| **Business quality & valuation** | For each company: a bear/base/bull FCFF DCF, the enterprise-to-equity bridge, a reverse DCF (the growth today's price implies), WACC × terminal-growth and margin × growth sensitivities, and nine Buffett–Munger style checks. Banks, insurers and REITs are labelled *Specialized valuation required*. Every input names its line item and period, with a link to SEC EDGAR. |
+| **Evidence & track record** | The predeclared promotion test, ALL / BEAT / EBSC / sector-ETF comparison under identical timing and costs, block-bootstrap intervals, walk-forward reliability, selectivity, paper portfolio vs SPY, ablation, beta-binomial shrinkage, the experiment registry with Holm-adjusted p-values, lineage, and the calendar & cycle experiments (turn of month, Sell in May, Monday, pre-holiday, January, December, spectral cycles, variance ratios). |
+
+Rules are versioned in `config/strategies/*.json`. Research runs weekly (and on any change to the rules or research code) in `.github/workflows/research.yml`, and every result is committed to the append-only [`ledger` branch](../../tree/ledger), together with every live alert state change. Reproduce locally:
+
+```bash
+pip install yfinance pandas numpy scipy scikit-learn lxml pytest
+python -m pytest tests -q                       # trade math, timing, statistics, value engine, extractor, state machines
+cd scripts && python -m research.run            # EBSC event study (add --offline to reuse cached raw data)
+python -m research.cycles                       # calendar & cycle experiments
+```
+
+See [`docs/strategies-report.md`](docs/strategies-report.md) for results, coverage and known limits.
+
 ## How it works
 
 ```

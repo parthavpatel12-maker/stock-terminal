@@ -142,13 +142,13 @@ async function evidence(el) {
     </div></div>
 
     <div class="grid">${panel("SIX ANSWERS", `<ol class="answers">
-      <li><b>What works today?</b> The rule-based EBSC signal, the live ledger, and the full evaluation stack shown below.</li>
+      <li><b>What works today?</b> As software: the live EBSC and GRC ledgers, the value engine and the full evaluation stack below. As a strategy: ${s.promotion.verdict.startsWith("PROMOTED") ? "EBSC passed every predeclared test and may be paper-traded." : `nothing yet. EBSC ${esc(s.promotion.verdict.toLowerCase())}; it failed ${s.promotion.criteria.filter((c) => c.pass === false).map((c) => esc(c.id)).join(", ")}.`}</li>
       <li><b>Simplest benchmark vs model:</b> base-rate Brier ${f2(oos.brier_base, 4)} vs logistic ${f2(oos.brier, 4)} out of sample (lower is better): <b>${isNum(oos.brier) ? (oos.brier < oos.brier_base ? "the model is better" : "the model did NOT beat the base rate") : "unmeasured"}</b>. On the untouched test: ${isNum(fin.metrics?.brier) ? `${f2(fin.metrics.brier, 4)} vs ${f2(fin.metrics.brier_base, 4)}` : "unmeasured"}.</li>
       <li><b>Genuine out-of-sample observations:</b> ${fInt(G.test.EBSC?.n)} untouched-test trades and ${fwd.length} forward live alerts.</li>
       <li><b>Untouched test:</b> win rate ${pu(G.test.EBSC?.win_rate)}, mean net ${pp(G.test.EBSC?.mean, 2)}, paper-portfolio max drawdown ${pp(P.test?.max_drawdown)}, ${f2(G.test.EBSC?.per_year, 0)} alerts a year.</li>
       <li><b>Did the LLM help?</b> Not measured. EBSC uses no language-model features; every number is deterministic code. The LLM is used for explanations only (Ask Claude).</li>
-      <li><b>90–95% target:</b> <b class="${band.answer === "SUPPORTED" ? "up" : "down"}">${esc(band.answer)}</b>. ${band.test_band?.n ? `${band.test_band.n} test forecasts fell in the band; ${band.test_band.wins} won.` : "No calibrated forecast reached 90%; the band stays empty rather than relabelling the top-ranked signals."}</li></ol>`, { cls: "span2" })}
-      ${panel("PROMOTION TEST (PREDECLARED)", `<div class="scroll-x"><table class="t compact"><thead><tr><th>Criterion</th><th>Result</th><th>Rule</th><th>Value</th></tr></thead><tbody>${crit}</tbody></table></div>`)}</div>
+      <li><b>90–95% target:</b> <b class="${band.answer === "SUPPORTED" ? "up" : "down"}">${esc(band.answer)}</b>. ${band.test_band?.n ? `${band.test_band.n} test forecasts fell in the band; ${band.test_band.wins} won.` : "No calibrated forecast reached 90%; the band stays empty rather than relabelling the top-ranked signals."}</li></ol>`, { cls: "span3" })}</div>
+    <div class="grid">${panel("PROMOTION TEST (PREDECLARED)", `<div class="scroll-x"><table class="t compact"><thead><tr><th>Criterion</th><th>Result</th><th>Rule</th><th>Value</th></tr></thead><tbody>${crit}</tbody></table></div>`, { cls: "span3" })}</div>
 
     ${panel("WHAT THE CONFIRMATION RULE ADDED · SAME TIMING AND COSTS", `<div class="section-lbl">UNTOUCHED TEST</div><div class="scroll-x"><table class="t">${thead}<tbody>${["ALL", "BEAT", "EBSC", "SECTOR"].map((g) => row(g, "test")).join("")}</tbody></table></div>
       <div class="section-lbl">DEVELOPMENT (2016–2024)</div><div class="scroll-x"><table class="t">${thead}<tbody>${["ALL", "BEAT", "EBSC", "SECTOR"].map((g) => row(g, "dev")).join("")}</tbody></table></div>
