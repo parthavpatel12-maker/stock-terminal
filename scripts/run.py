@@ -37,6 +37,7 @@ HARD_MINUTES = float(os.environ.get("HARD_MINUTES", "38"))  # whole run must end
 def log(*a):
     print(f"[{(time.monotonic() - START) / 60:5.1f}m]", *a, flush=True)
 
+SCHEMA = 2  # bump when deep records gain fields; older records are refreshed first
 STATE_PATH = DATA / "state.json"
 state = read_json(STATE_PATH, {}) or {}
 state.setdefault("deep", {})
@@ -240,13 +241,22 @@ CASH = [("Operating Cash Flow", "Operating cash flow"), ("Capital Expenditure", 
         ("Cash Dividends Paid", "Dividends paid"), ("Issuance Of Debt", "Debt issued"), ("Repayment Of Debt", "Debt repaid")]
 
 
-def stmt(df, rows, n):
+def stmt(df, rows, n, ttm=None):
+    import pandas as pd
+
     if df is None or getattr(df, "empty", True):
         return None
     df = df.dropna(axis=1, how="all")
     if df.empty:
         return None
     df = df[sorted(df.columns, reverse=True)[:n]]
+    if ttm is not None and not getattr(ttm, "empty", True):
+        try:  # prepend trailing-twelve-months column
+            t = ttm.iloc[:, :1].copy()
+            t.columns = ["TTM"]
+            df = pd.concat([t, df], axis=1)
+        except Exception:
+            pass
     out = [[label, key, [clean(v) for v in df.loc[key].tolist()]] for key, label in rows if key in df.index]
     if len(out) < 4:  # banks/insurers use other line items — show everything
         out = [[str(k), str(k), [clean(v) for v in df.loc[k].tolist()]] for k in df.index[:40]]
@@ -418,9 +428,9 @@ def deep_one(s: str, meta: dict, cik: int | None, rf: float | None) -> None:
     is_fund = qt in ("ETF", "MUTUALFUND")
     # ---- financial statements
     if not is_fund:
-        new["fin"] = {"annual": {"income": safe(lambda: stmt(tk.income_stmt, INCOME, 5)),
+        new["fin"] = {"annual": {"income": safe(lambda: stmt(tk.income_stmt, INCOME, 5, safe(lambda: tk.ttm_income_stmt))),
                                  "balance": safe(lambda: stmt(tk.balance_sheet, BALANCE, 5)),
-                                 "cash": safe(lambda: stmt(tk.cashflow, CASH, 5))},
+                                 "cash": safe(lambda: stmt(tk.cashflow, CASH, 5, safe(lambda: tk.ttm_cashflow)))},
                       "quarterly": {"income": safe(lambda: stmt(tk.quarterly_income_stmt, INCOME, 6)),
                                     "balance": safe(lambda: stmt(tk.quarterly_balance_sheet, BALANCE, 6)),
                                     "cash": safe(lambda: stmt(tk.quarterly_cashflow, CASH, 6))}}
@@ -562,6 +572,7 @@ def deep_one(s: str, meta: dict, cik: int | None, rf: float | None) -> None:
     rec["tech"] = t
     rec["sig"] = build_signals(t, rec.get("val"), rec.get("anr"), (rec.get("ee") or {}).get("sig"))
     rec["gen_deep"] = now_iso()
+    rec["schema"] = SCHEMA
     write_json(tpath(s), rec)
 
     # ---- options (daily for everyone; hot names also refresh hourly)
@@ -579,8 +590,9 @@ def deep_one(s: str, meta: dict, cik: int | None, rf: float | None) -> None:
 
 def deep_phase(members: dict, cikmap: dict, rf: float | None) -> None:
     global rate_hits
-    queue = sorted(members, key=lambda s: (state["deep"].get(s) or ""))
-    queue = [s for s in queue if age_hours(state["deep"].get(s)) > DEEP_MAX_AGE_H]
+    schema = {s: (read_json(tpath(s), {}) or {}).get("schema", 0) for s in members}
+    queue = sorted(members, key=lambda s: (schema[s] >= SCHEMA, state["deep"].get(s) or ""))
+    queue = [s for s in queue if schema[s] < SCHEMA or age_hours(state["deep"].get(s)) > DEEP_MAX_AGE_H]
     budget = min(DEEP_MINUTES, HARD_MINUTES - elapsed_min() - 5)
     log(f"deep: {len(queue)} tickers due; budget {budget:.1f} min")
     if budget <= 1 or not queue:

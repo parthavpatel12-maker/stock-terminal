@@ -345,8 +345,9 @@ function secTable(s) {
 
 function yahooTable(st) {
   if (!st?.cols?.length) return empty("Not available.");
-  const idx = [...st.cols.keys()].reverse().filter((i) => st.rows.filter((r) => isNum(r[2][i])).length >= Math.max(2, st.rows.length * 0.4));
-  return `<table class="t fa"><thead><tr><th>USD</th>${idx.map((i) => `<th>${st.cols[i].length === 10 ? fDate(st.cols[i], { month: "short", year: "numeric" }) : esc(st.cols[i])}</th>`).join("")}</tr></thead><tbody>
+  const idx = [...st.cols.keys()].reverse().filter((i) => st.cols[i] === "TTM" || st.rows.filter((r) => isNum(r[2][i])).length >= Math.max(2, st.rows.length * 0.4));
+  const lbl = (c) => (c === "TTM" ? "TTM<br><small>last 12 mo</small>" : c.length === 10 ? `FY ${c.slice(0, 4)}<br><small>${fDate(c, { month: "short", day: "numeric" })}</small>` : esc(c));
+  return `<table class="t fa"><thead><tr><th>USD</th>${idx.map((i) => `<th>${lbl(st.cols[i])}</th>`).join("")}</tr></thead><tbody>
     ${st.rows.map(([label, key, vals]) => `<tr class="${/Revenue|Net Income|Free Cash Flow|Total Assets|Operating Income|Diluted EPS/.test(key) ? "hl" : ""}"><td>${esc(label)}</td>${idx.map((i) => `<td class="${isNum(vals[i]) && vals[i] < 0 ? "down" : ""}">${fmtLine(key, vals[i])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
@@ -358,7 +359,7 @@ async function FA(body, r, rec) {
   }
   const hasSec = !!rec.sec?.rows;
   let src = hasSec ? "sec" : "annual", st = "income";
-  body.innerHTML = `<div class="panel"><div class="ph"><span>FINANCIAL ANALYSIS</span><span class="meta">${seg("faSrc", [...(hasSec ? [["sec", "SEC 10-K (official)"]] : []), ["annual", "Annual"], ["quarterly", "Quarterly"]], src)} <span id="faStW">${seg("faSt", [["income", "Income"], ["balance", "Balance sheet"], ["cash", "Cash flow"]], st)}</span></span></div>
+  body.innerHTML = `<div class="panel"><div class="ph"><span>FINANCIAL ANALYSIS</span><span class="meta">${seg("faSrc", [...(hasSec ? [["sec", "SEC 10-K (official)"]] : []), ["annual", "Annual + TTM"], ["quarterly", "Quarterly"]], src)} <span id="faStW">${seg("faSt", [["income", "Income"], ["balance", "Balance sheet"], ["cash", "Cash flow"]], st)}</span></span></div>
       <div class="pbody scroll-x" id="faTbl"></div><div class="small pad" id="faSrcNote"></div></div>
     <div class="grid" style="margin-top:8px"><div class="panel span2"><div class="ph"><span>REVENUE · NET INCOME · FREE CASH FLOW</span><span class="meta" id="faChartMeta"></span></div><div class="pbody"><div class="chartwrap" style="height:300px"><canvas id="faChart"></canvas></div></div></div>
       ${panel("TTM SNAPSHOT", kv([["Revenue (TTM)", fBig(rec.val?.revenue_ttm)], ["EBITDA (TTM)", fBig(rec.val?.ebitda)], ["Net income (TTM)", fBig(rec.val?.net_income)], ["Free cash flow (TTM)", fBig(rec.val?.fcf)], ["Cash", fBig(rec.val?.cash)], ["Total debt", fBig(rec.val?.debt)], ["Net cash", isNum(rec.val?.cash) && isNum(rec.val?.debt) ? fBig(rec.val.cash - rec.val.debt) : "—"], ["Gross / op / net margin", `${frac(rec.val?.gross_margin, 1)} / ${frac(rec.val?.operating_margin, 1)} / ${frac(rec.val?.profit_margin, 1)}`]]), { meta: "Yahoo Finance" })}</div>
@@ -369,8 +370,8 @@ async function FA(body, r, rec) {
       $("#faTbl").innerHTML = secTable(rec.sec);
       $("#faSrcNote").innerHTML = `Source: <a href="${esc(rec.sec.url)}" target="_blank" rel="noopener">${esc(rec.sec.src)}</a> for ${esc(rec.sec.entity || "")} (CIK ${rec.sec.cik}). These are the figures the company filed, including later restatements. Labels follow U.S. GAAP XBRL tags, so a few line items may be blank where the company uses a custom tag.`;
     } else {
-      $("#faTbl").innerHTML = yahooTable(rec.fin?.[src]?.[st]);
-      $("#faSrcNote").textContent = "Source: Yahoo Finance standardized statements.";
+      $("#faTbl").innerHTML = src === "quarterly" ? yahooTable(rec.fin?.[src]?.[st]).replace(/FY (\d{4})<br><small>([^<]+)<\/small>/g, "$2 $1") : yahooTable(rec.fin?.[src]?.[st]);
+      $("#faSrcNote").innerHTML = `Source: Yahoo Finance standardized statements${src === "annual" ? " (trailing twelve months plus the last four fiscal years)" : " (last six quarters)"}. Official filings: <a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(r.yahoo)}&type=10-K&dateb=&owner=include&count=40" target="_blank" rel="noopener">${esc(r.label)} 10-K and 10-Q filings on SEC EDGAR →</a>`;
     }
   };
   onSeg(body, "faSrc", (v) => { src = v; draw(); });
@@ -384,9 +385,10 @@ async function FA(body, r, rec) {
     rev = idx.map((i) => s.rows.revenue?.[i] ?? null); ni = idx.map((i) => s.rows.net_income?.[i] ?? null); fcf = idx.map((i) => s.rows.fcf?.[i] ?? null);
     $("#faChartMeta").textContent = "SEC 10-K";
   } else if (rec.fin?.annual?.income) {
-    const inc = rec.fin.annual.income, cf = rec.fin.annual.cash, idx = [...inc.cols.keys()].reverse();
+    const inc = rec.fin.annual.income, cf = rec.fin.annual.cash, idx = [...inc.cols.keys()].reverse().filter((i) => inc.cols[i] !== "TTM");
     const row = (st_, k) => st_?.rows.find((x) => x[1] === k)?.[2] || [];
-    labels = idx.map((i) => inc.cols[i].slice(0, 4)); rev = idx.map((i) => row(inc, "Total Revenue")[i]); ni = idx.map((i) => row(inc, "Net Income")[i]); fcf = idx.map((i) => row(cf, "Free Cash Flow")[i]);
+    const cfi = (i) => cf?.cols.indexOf(inc.cols[i]);
+    labels = idx.map((i) => "FY" + inc.cols[i].slice(0, 4)); rev = idx.map((i) => row(inc, "Total Revenue")[i]); ni = idx.map((i) => row(inc, "Net Income")[i]); fcf = idx.map((i) => row(cf, "Free Cash Flow")[cfi(i)]);
     $("#faChartMeta").textContent = "Yahoo annual";
   }
   if (labels.length) chart("faChart", { type: "bar", data: { labels, datasets: [
