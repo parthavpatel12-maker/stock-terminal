@@ -1,0 +1,34 @@
+{
+  "id": "CYCLES",
+  "version": "1.0.0",
+  "frozen": "2026-11-29",
+  "question": "Do well-known calendar effects and repeating cycles in U.S. stock returns survive an honest out-of-sample test?",
+  "data": "S&P 500 index (^GSPC) daily closes from Yahoo Finance, price only (dividends excluded; they are spread across the year and do not drive calendar comparisons)",
+  "development": ["1950-01-01", "1999-12-31"],
+  "test": ["2000-01-01", "latest"],
+  "inference": {
+    "bootstrap": "moving-block bootstrap over trading days, block length 20 days (keeps volatility clustering), 2000 resamples, seed 11",
+    "spectral_null": "max periodogram power over all periods 5-1000 trading days, compared with the same maximum under 300 block-bootstrap resamples (block length 20 days destroys long cycles while keeping short-range dependence)",
+    "multiple_testing": "Holm adjustment over the development p-values of every experiment below",
+    "verdicts": {
+      "PERSISTED": "development Holm p < 0.05 AND test effect has the same sign with one-sided test p < 0.05",
+      "FADED": "development Holm p < 0.05 but the test did not confirm it",
+      "NO EVIDENCE": "development Holm p >= 0.05"
+    }
+  },
+  "experiments": [
+    {"id": "TOM", "name": "Turn of the month", "rule": "mean daily return on the last trading day of a month and the first 3 of the next, minus the mean on all other days", "literature": "Ariel (1987); Lakonishok & Smidt (1988)"},
+    {"id": "HALLOWEEN", "name": "Sell in May (Halloween effect)", "rule": "November-April return minus May-October return, per year", "literature": "Bouman & Jacobsen (2002)"},
+    {"id": "MONDAY", "name": "Monday effect", "rule": "mean Monday return minus mean of other weekdays", "literature": "French (1980)"},
+    {"id": "PREHOLIDAY", "name": "Pre-holiday effect", "rule": "mean return on the trading day before a market holiday (a gap of 2+ weekdays) minus all other days", "literature": "Ariel (1990)"},
+    {"id": "JANUARY", "name": "January effect (large caps)", "rule": "mean January daily return minus mean of other months", "literature": "Rozeff & Kinney (1976)"},
+    {"id": "DEC_HALF2", "name": "Late-December rally", "rule": "mean daily return over the last 10 trading days of December minus all other days", "literature": "commonly cited 'Santa Claus rally'"},
+    {"id": "SPECTRAL", "name": "Dominant repeating cycle", "rule": "largest periodogram peak in daily log returns (periods 5-1000 days) versus a block-bootstrap null; the development peak is then tested for predictive value in the test period", "literature": "Granger & Morgenstern (1963) spectral analysis of prices"},
+    {"id": "VR", "name": "Trend vs mean reversion (variance ratio)", "rule": "Lo-MacKinlay heteroskedasticity-robust variance ratio at 5, 20 and 60 days; the reported p is the smallest of the three after Bonferroni within the experiment", "literature": "Lo & MacKinlay (1988)"}
+  ],
+  "trading_rule_check": "For TOM and HALLOWEEN: hold the index only inside the window (cash at 0% otherwise), 5 bps per switch, compared with buy-and-hold over the test period",
+  "not_tested": [
+    {"name": "Presidential (4-year) cycle", "why": "about 18 cycles since 1950; any estimate has an interval too wide to be useful, and the cycle cannot be validated out of sample within a lifetime"},
+    {"name": "Kondratiev/long waves, Elliott waves, Gann angles, Fibonacci levels", "why": "not specified precisely enough to test without choosing parameters after seeing the data"}
+  ]
+}

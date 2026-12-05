@@ -1,0 +1,127 @@
+{
+  "id": "EBSC",
+  "version": "1.0.0",
+  "name": "Earnings beat + sector-relative confirmation",
+  "frozen_at": "2026-11-29",
+  "frozen_note": "Rules, cost assumptions, evaluation design and promotion criteria were written before any test-period result was computed. Any change creates a new version; old versions and their results are kept.",
+  "hypothesis": "Among liquid S&P 500 common stocks, an earnings release whose reported EPS exceeds the consensus estimate, followed by a positive sector-relative return in the first full regular session after publication, predicts a positive net return over the next ten trading sessions.",
+  "substitutes_for": "The requested guidance-raise hypothesis (GRC) has no free timestamped history reachable from our pipeline (SEC EDGAR blocks GitHub-hosted runners). GRC runs as a forward-only ledger. EBSC is a different, testable hypothesis about the same mechanism: slow price adjustment to positive earnings news (post-earnings-announcement drift).",
+
+  "universe": {
+    "membership": "S&P 500 constituents as of the event date, reconstructed from the current list plus Wikipedia's dated change log",
+    "security_type": "common stock (ETFs and funds excluded)",
+    "min_price_usd": 5,
+    "min_avg_dollar_volume_usd": 20000000,
+    "liquidity_window_sessions": 20,
+    "liquidity_measured": "sessions ending the day before the confirmation session"
+  },
+
+  "event": {
+    "source": "Yahoo Finance earnings calendar via yfinance (announcement timestamp, consensus EPS estimate, reported EPS)",
+    "qualifying": "reported EPS > consensus EPS estimate",
+    "surprise_feature": "(reported EPS - consensus EPS) / previous close, in percent of price (avoids near-zero EPS denominators)",
+    "timing_convention": {
+      "timezone": "America/New_York",
+      "before_open": "timestamp earlier than 09:30 -> confirmation session is the same trading day",
+      "at_or_after_open": "timestamp at or after 09:30 (including exactly 09:30 and intraday) -> confirmation session is the next trading day (the release day is not a full post-publication session)",
+      "after_close": "timestamp at or after 16:00 -> next trading day",
+      "non_trading_day": "weekend/holiday timestamps -> next trading day",
+      "unknown_time": "timestamps at exactly 00:00 are treated as time unknown and excluded from the primary test (counted and reported)",
+      "calendar": "NYSE trading days as observed in SPY's daily price history (holidays and closures are therefore respected)"
+    }
+  },
+
+  "confirmation": {
+    "convention": "previous-close-to-close",
+    "rule": "stock return on the confirmation session minus its sector ETF's return on the same session > 0",
+    "sector_benchmark": {
+      "Information Technology": "XLK", "Financials": "XLF", "Health Care": "XLV", "Energy": "XLE",
+      "Consumer Discretionary": "XLY", "Consumer Staples": "XLP", "Industrials": "XLI", "Materials": "XLB",
+      "Utilities": "XLU", "Real Estate": "XLRE", "Communication Services": "XLC"
+    },
+    "sector_benchmark_fallback": "SPY when the sector ETF has no price for that date (XLRE before Oct 2015, XLC before Jun 2018); fallback use is counted"
+  },
+
+  "entry": { "rule": "buy at the open of the first regular session after the confirmation session" },
+  "exit": { "rule": "sell at the close of the 10th regular session, counting the entry session as session 1", "hold_sessions": 10 },
+
+  "execution": {
+    "prices": "split-adjusted, NOT dividend-adjusted, daily open/close (Yahoo auto_adjust=False); cash dividends handled explicitly",
+    "costs_bps_per_side": { "low": 5, "base": 10, "stressed": 25 },
+    "cost_rationale": "Large-cap S&P 500 stocks typically trade with spreads of a few basis points; 10 bps per side covers half-spread plus slippage at the open; 25 bps stresses opening-auction volatility after earnings.",
+    "entry_cost": "entry fill = open x (1 + cost)",
+    "exit_cost": "exit fill = close x (1 - cost)",
+    "dividends": "a cash dividend is received if its ex-date falls after the entry session and on or before the exit session",
+    "net_return": "(exit fill + dividends received - entry fill) / entry fill",
+    "win": "net return > 0 (a flat outcome counts as not a win and stays in the denominator)",
+    "excess_return": "trade net return minus the sector ETF's total return over the same open-to-close window (same dividend rule, no costs on the benchmark)"
+  },
+
+  "data_failures": {
+    "no_open_on_entry_session": "signal issued, position not filled (recorded as unfilled; never dropped)",
+    "price_history_ends_before_exit": "exit at last available close, flagged 'early exit (data ended)'; outcome kept",
+    "missing_sector_benchmark": "fallback to SPY, flagged"
+  },
+
+  "comparisons": [
+    "ALL: every earnings release in the universe (beats and misses), same entry/exit timing",
+    "BEAT: every positive surprise, no confirmation",
+    "EBSC: positive surprise + sector-relative confirmation (primary)",
+    "SECTOR: the sector ETF over the same windows as EBSC (matched exposure)"
+  ],
+
+  "model": {
+    "baseline": "historical base rate of wins among EBSC signals in the training window",
+    "primary": "L2-regularized logistic regression (C=0.5) on standardized features",
+    "challenger": "histogram gradient-boosted trees (depth 3, 150 iterations, learning rate 0.05, min 40 samples per leaf), only when the training window has at least 2000 signals",
+    "features": [
+      "surprise_px: EPS surprise as % of previous close (winsorized at training 1st/99th percentiles)",
+      "rel_react: sector-relative return on the confirmation session",
+      "vol60: standard deviation of daily returns over 60 sessions ending before the confirmation session",
+      "log_adv20: log of 20-session average dollar volume ending before the confirmation session",
+      "mom63: stock return over 63 sessions ending before the confirmation session",
+      "mkt_trend: SPY close above its 200-session average at the confirmation close (1/0)"
+    ],
+    "label": "win at base cost",
+    "magnitude": "empirical net-return quantiles (10th, 50th, 90th) of validation signals in the same predicted-probability band"
+  },
+
+  "evaluation": {
+    "development_period": "2016-01-01 to 2024-12-31",
+    "untouched_test_period": "2025-01-01 onward (never used for any fitting, selection, calibration or threshold)",
+    "walk_forward": "expanding window; for each development test year Y: train on signals whose exit date is before (validation start - embargo); validate (calibrate + choose cutoff) on the 12 months before Y; predict Y",
+    "purge": "training/validation observations whose holding window overlaps the next interval are removed (11 sessions)",
+    "embargo_sessions": 5,
+    "calibration": "Platt (logistic) scaling fit on the validation window; isotonic only if the validation window has at least 1000 signals",
+    "cutoff_rule": "on validation: the highest calibrated-probability cutoff that keeps at least 40 signals per year and maximizes mean net return; if no cutoff beats taking all signals, take all signals",
+    "bootstrap": "moving-block bootstrap over calendar weeks (signals in the same week stay together); block lengths 1, 4 and 13 weeks; 2000 replications",
+    "shrinkage": "beta-binomial by sector; hyperparameters by method of moments on training signals only; prior sensitivity at 0.5x and 2x prior strength",
+    "regimes": ["calendar year", "SPY above vs below its 200-session average at decision time"],
+    "tail_sensitivity": "results recomputed without the largest 1% of winning trades"
+  },
+
+  "portfolio": {
+    "start_cash": 100000,
+    "position_size": "equal weight: 10% of current equity per new position, limited by available cash",
+    "max_positions": 10,
+    "max_per_sector": 3,
+    "side": "long only",
+    "skipped_signals": "recorded with the reason (capacity, sector limit, cash)",
+    "benchmark": "SPY total return over the same period"
+  },
+
+  "promotion_criteria": [
+    { "id": "sample", "rule": "untouched test has at least 100 filled EBSC trades", "rationale": "with ~100 trades a win-rate 95% interval is roughly +/-10 points; fewer cannot separate skill from noise" },
+    { "id": "edge", "rule": "mean excess return vs sector ETF > 0 with 4-week block-bootstrap 95% lower bound > 0 (base costs)", "rationale": "the signal must beat simply holding the sector, not just rise with the market" },
+    { "id": "costs", "rule": "mean net return stays > 0 under stressed costs", "rationale": "an edge that vanishes at plausible worse execution is not usable" },
+    { "id": "calibration", "rule": "model Brier score <= base-rate Brier score AND |mean forecast - realized win rate| <= 5 points on the test", "rationale": "a probability shown to the user must be at least as honest as the unconditional base rate" },
+    { "id": "concentration", "rule": "no issuer > 5% of test trades and no sector > 40%", "rationale": "results must not depend on one company or one sector" },
+    { "id": "portfolio", "rule": "paper portfolio max drawdown <= 25% and total return >= SPY over the test period", "rationale": "a set of trades must be investable as a portfolio" },
+    { "id": "tails", "rule": "mean net return stays > 0 after removing the top 1% of winners", "rationale": "the edge must not rest on a few lottery tickets" }
+  ],
+
+  "display": {
+    "probability_shown_only_if": "model promoted AND calibration criterion passed; otherwise 'Probability unavailable'",
+    "band_90_95": "reported only from calibrated forecasts that actually fall in [0.90, 0.95]; never a relabelled top percentile"
+  }
+}
